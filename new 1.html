@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Self Service Reporting</title>
+    <!-- Load Tailwind CSS --><script src="https://cdn.tailwindcss.com"></script>
+    <!-- Add Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Custom styles for the dashboard layout */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Light gray background for body */
+            overflow: hidden; /* Prevent body scroll */
+        }
+        /* Full height minus header height */
+        .main-content-area {
+            height: calc(100vh - 64px); /* 64px header */
+        }
+        /* Style for the new icon-based tab items */
+        .tab-item {
+            padding: 10px 0; /* Adjust padding for vertical layout */
+            margin: 4px 8px; /* Reduced margin */
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .tab-item:hover {
+            background-color: #333d4a; /* Darker hover remains on black pane */
+        }
+        /* Orange selection color for active tab */
+        .tab-item.active {
+            background-color: #ea580c; /* Orange 600 */
+            color: white;
+            font-weight: 600;
+        }
+        /* Styling for the list view groups */
+        .group-item.active {
+            background-color: #f97316; /* Orange 500 selection */
+            color: white;
+            font-weight: 600;
+        }
+        /* Adjust text colors for readability on light backgrounds */
+        .group-item:not(.active) {
+            color: #374151; /* Dark gray text on light middle pane */
+        }
+        .group-item:not(.active):hover {
+            background-color: #e5e7eb; /* Light gray hover on middle pane */
+        }
+        /* Custom styles for wizard tiles */
+        .wizard-tile {
+            transition: all 0.2s;
+            border: 2px solid transparent;
+            min-height: 100px;
+        }
+        .wizard-tile.selected {
+            border-color: #ea580c; /* Orange 600 */
+            box-shadow: 0 4px 6px -1px rgba(234, 88, 12, 0.2), 0 2px 4px -2px rgba(234, 88, 12, 0.2);
+        }
+        /* Wizard Header Styles */
+        .wizard-header-step {
+            padding: 8px 16px;
+            border-radius: 9999px; /* rounded-full */
+            font-weight: 600;
+            color: #4b5563; /* text-gray-600 */
+            background-color: #f3f4f6; /* bg-gray-100 */
+            transition: all 0.2s;
+        }
+        .wizard-header-step.active {
+            color: white;
+            background-color: #ea580c; /* Orange 600 */
+            box-shadow: 0 2px 4px rgba(234, 88, 12, 0.4);
+        }
+
+        /* New Vertical List Styles for Wizard Step 1 */
+        .vertical-group-list {
+            height: 400px; /* Fixed height for scrollability */
+            overflow-y: auto;
+            border-right: 1px solid #e5e7eb;
+        }
+        .vertical-group-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: background-color 0.15s, color 0.15s;
+            font-weight: 500;
+            color: #1f2937; /* text-gray-900 */
+        }
+        .vertical-group-item:hover {
+            background-color: #f3f4f6;
+        }
+        .vertical-group-item.active {
+            background-color: #e5e7eb; /* Light gray to show main selection */
+            color: #ea580c; /* Orange text on active group */
+            font-weight: 600;
+            border-right: 3px solid #ea580c;
+        }
+        .sub-object-item {
+            padding: 12px;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: background-color 0.15s;
+        }
+        .sub-object-item.selected {
+            background-color: #fef3c7; /* Light yellow background on sub-selection */
+            border: 1px solid #fbbf24;
+            font-weight: 600;
+        }
+
+        /* Drag and Drop Field Styling */
+        .field-item {
+            padding: 8px 12px;
+            margin-bottom: 6px;
+            border-radius: 6px;
+            background-color: #f3f4f6; /* bg-gray-100 */
+            cursor: pointer;
+            transition: background-color 0.1s, transform 0.1s;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .field-item:hover {
+            background-color: #e5e7eb;
+        }
+        /* Selected item styles (used for both DnD and click-to-move) */
+        .field-item-selected {
+            background-color: #dbeafe; /* Light blue for selected fields */
+            border: 1px solid #3b82f6;
+            margin-bottom: 10px; /* More space for dropped items */
+            cursor: grab; /* Cursor hint for drag-and-drop */
+        }
+        /* Visual feedback for drag over */
+        .drag-over {
+            border-top: 3px solid #ef4444 !important; /* Red highlight on drag over */
+            padding-top: 5px;
+            margin-top: 3px;
+        }
+        /* Additional style for drag over the drop zone itself */
+        #selected-fields.drag-over-zone {
+            border-color: #3b82f6;
+            border-style: solid;
+        }
+        /* Styling for Measure/Group fields */
+        .measure-field-item {
+            padding: 12px;
+            border-radius: 8px;
+            border: 2px dashed #9ca3af; /* Default dashed gray border */
+            text-align: center;
+            font-weight: 500;
+            color: #6b7280; /* Gray text for help text */
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            min-height: 50px; /* Ensure visibility */
+        }
+        /* Styling for a dropped Measure field */
+        .measure-field-item.active-field {
+            border: 2px solid #3b82f6; /* Solid blue border when active */
+            background-color: #dbeafe; /* Light blue background when active */
+            color: #1e40af; /* Dark blue text */
+            font-weight: 600;
+            cursor: grab;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            text-align: left;
+        }
+        /* Styling for a dropped Group field */
+        .group-field-item {
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            background-color: #ccfbf1; /* Light cyan */
+            border: 1px solid #0d9488; /* Dark cyan border */
+            color: #0d9488; /* Dark cyan text */
+            font-weight: 600;
+            cursor: grab;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: relative; /* For modal positioning */
+        }
+        /* Drag Over Visual Feedback for Drop Zones */
+        #measure-drop-zone.drag-over-zone, #group-drop-zone.drag-over-zone {
+            border-color: #ea580c; /* Orange highlight on drag over */
+            background-color: #fff7ed; /* Very light orange background */
+            transition: all 0.1s;
+        }
+
+        /* Icon Colors */
+        .icon-numeral { color: #3b82f6; } /* Blue for Numeral */
+        .icon-category { color: #10b981; } /* Green for Category */
+        .icon-date { color: #8b5cf6; } /* Purple for Date */
+
+        /* Save Dropdown styles */
+        .dropdown-menu {
+            position: absolute;
+            right: 0;
+            top: 100%;
+            z-index: 10;
+            background-color: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            min-width: 180px;
+        }
+        .dropdown-item {
+            padding: 10px 15px;
+            cursor: pointer;
+            color: #374151;
+            transition: background-color 0.15s;
+            display: flex;
+            align-items: center;
+        }
+        .dropdown-item:hover {
+            background-color: #f3f4f6;
+        }
+
+        /* SQL Editor Styling */
+        .sql-editor-full {
+            font-family: monospace;
+            min-height: 100%;
+            resize: none;
+            box-sizing: border-box;
+        }
+        /* Builder Toggle Styles */
+        #builder-toggle-container {
+             margin-bottom: 1rem;
+        }
+        #builder-toggle {
+            display: flex;
+            background-color: #e5e7eb;
+            border-radius: 8px;
+            padding: 4px;
+            width: 100%;
+            cursor: pointer;
+            box-sizing: border-box;
+        }
+        .toggle-option {
+            flex: 1;
+            text-align: center;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-weight: 600;
+            color: #4b5563;
+            transition: all 0.2s;
+            font-size: 0.85rem; /* Slightly smaller for 3 options */
+        }
+        .toggle-option.active {
+            background-color: white;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            color: #1f2937;
+        }
+        /* Action Icon Buttons */
+        .action-icon-btn {
+            padding: 8px; border-radius: 8px; transition: all 0.2s; color: #4b5563; background-color: #f3f4f6; cursor: pointer; position: relative;
+        }
+        .action-icon-btn:hover { background-color: #e5e7eb; color: #1f2937; }
+        /* Filter Indicator */
+        .filter-indicator { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; background-color: #ef4444; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 2px rgba(0,0,0,0.3); }
+        /* Notification Banner */
+        #notification-banner { position: fixed; top: 1rem; right: 1rem; z-index: 9999; padding: 1rem; border-radius: 0.5rem; box-shadow: 0 4px 12px rgba(0,0,0,0.15); background-color: #ea580c; color: white; font-weight: 600; transition: transform 0.3s ease-out, opacity 0.3s ease-out; transform: translateX(100%); opacity: 0; }
+        .notification-show { transform: translateX(0); opacity: 1; }
+        /* Date Grouping Popover */
+        .grouping-popover { position: absolute; z-index: 20; background-color: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); padding: 6px 0; min-width: 140px; white-space: nowrap; }
+        .grouping-option { padding: 8px 12px; cursor: pointer; font-size: 0.875rem; color: #374151; display: flex; align-items: center; }
+        .grouping-option:hover { background-color: #f3f4f6; }
+        .grouping-option.active { font-weight: 600; color: #3b82f6; }
+         /* Canvas Container */
+         #report-preview-table-container, #report-viewer-content { position: relative; min-height: 300px; flex-grow: 1; }
+         /* Report Actions */
+         .report-action-btn { padding: 4px 8px; font-size: 0.8rem; border-radius: 6px; transition: background-color 0.2s; cursor: pointer; }
+         .report-action-btn.configure { background-color: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+         .report-action-btn.configure:hover { background-color: #bfdbfe; }
+          .report-action-btn.schedule { background-color: #ccfbf1; color: #047857; border: 1px solid #5eead4; }
+          .report-action-btn.schedule:hover { background-color: #99f6e4; }
+        /* AI Builder Component Style */
+        #ai-builder-component {
+             flex-grow: 1; /* Allow it to take remaining space */
+             border: 1px solid #d1d5db; /* border-gray-300 */
+             border-radius: 0.75rem; /* rounded-xl */
+             box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06); /* shadow-lg */
+             overflow: hidden;
+             display: flex; /* Initially set by JS */
+             flex-direction: column;
+             background-color: white;
+             padding: 1rem; /* p-4 */
+        }
+         #ai-builder-chat-history {
+             flex-grow: 1; /* Take available space */
+             overflow-y: auto;
+             background-color: #f9fafb; /* bg-gray-50 */
+             padding: 1rem; /* p-4 */
+             border-radius: 0.5rem; /* rounded-lg */
+             margin-bottom: 1rem; /* mb-4 */
+             border: 1px solid #e5e7eb; /* border */
+             max-height: calc(100% - 70px); /* Limit height to prevent pushing input out */
+         }
+         /* Explicit Flex for Left Pane Children */
+        #drag-drop-component, #sql-editor-component, #ai-builder-component {
+            /* display: flex; /* Set by JS */
+            flex-direction: column; /* Ensure vertical layout inside */
+            flex-grow: 1; /* Allow them to take space */
+            /* Removed height: calc... */
+         }
+
+    </style>
+</head>
+<body class="text-white">
+
+    <!-- Header / Top Title Pane (Black) -->
+    <header class="bg-zinc-900 shadow-xl border-b border-gray-700">
+        <nav class="max-w-full mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-16">
+            <!-- Logo and Title Group -->
+            <div class="flex items-center space-x-3">
+                <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ea580c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-8 h-8 font-bold">
+                    <rect x="2" y="2" width="20" height="20" rx="4" ry="4" stroke="#ea580c" fill="none"/>
+                    <path d="M7 17V7h4a3 3 0 0 1 0 6H7"/>
+                </svg>
+                <h1 class="text-3xl font-extrabold text-white">Self Service Reporting</h1>
+            </div>
+            <!-- Profile Icon with Initials -->
+            <div class="flex items-center space-x-4">
+                <div class="w-10 h-10 bg-orange-600 rounded-full flex items-center justify-center cursor-pointer hover:bg-orange-700 transition duration-300 shadow-md">
+                    <span class="text-sm font-bold text-white">JD</span>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Dashboard Area: Adjusted height -->
+    <div class="main-content-area flex">
+
+        <!-- Column 1: Side Tab Pane (Reduced Width, Black) -->
+        <nav id="side-pane" class="w-28 bg-zinc-900 shadow-2xl flex-shrink-0">
+            <div id="main-tabs" class="pt-4 space-y-2">
+                <!-- Tab 1: Reports -->
+                <a class="tab-item active flex flex-col items-center justify-center space-y-1 text-gray-300 transition duration-150" data-tab="reports">
+                    <div class="p-3 rounded-full bg-gray-700/50">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+                    </div>
+                    <p class="text-xs font-medium">Reports</p>
+                </a>
+                <!-- Tab 2: Designer -->
+                <a class="tab-item flex flex-col items-center justify-center space-y-1 text-gray-300 transition duration-150" data-tab="designer">
+                    <div class="p-3 rounded-full bg-gray-700/50">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><path d="M10 10h.01"/><path d="M14 10h.01"/><path d="M10 14h.01"/><path d="M14 14h.01"/></svg>
+                    </div>
+                    <p class="text-xs font-medium">Designer</p>
+                </a>
+            </div>
+        </nav>
+
+        <!-- Column 3: Detail Pane (Main Content - White) -->
+        <main id="detail-pane" class="flex-1 bg-white p-8 overflow-y-auto text-gray-900">
+            <!-- Reports Content -->
+            <div id="content-reports" class="content-view active">
+                <div class="flex justify-between items-center mb-6 border-b pb-4">
+                    <h2 class="text-3xl font-bold text-gray-800">Reports</h2> <!-- Simplified title -->
+                    <div class="flex items-center space-x-4">
+                        <div class="flex items-center border border-gray-300 rounded-lg bg-white shadow-sm">
+                            <input type="text" placeholder="Search" class="px-4 py-2 border-0 focus:ring-0 rounded-l-lg text-gray-900 w-48">
+                            <button class="bg-gray-100 px-3 py-2 rounded-r-lg hover:bg-gray-200 text-gray-700 transition duration-150 font-semibold">
+                                Filters
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                 <!-- Updated Grid: Column Headers (Added Actions) -->
+                <div id="list-view-matters" class="list-view overflow-x-auto">
+                    <div class="bg-gray-100 p-4 sticky top-0 shadow-sm grid grid-cols-7 gap-4 font-semibold text-xs uppercase tracking-wider text-gray-700 rounded-t-lg border-b border-gray-200">
+                        <div class="col-span-2">Report Name</div>
+                        <div class="col-span-2">Description</div>
+                        <div class="col-span-1">Group</div>
+                        <div class="col-span-1">Created On</div>
+                        <div class="col-span-1 text-center">Actions</div> <!-- New Header -->
+                    </div>
+                     <!-- Example List Item 1 - Updated -->
+                    <div class="report-row bg-white hover:bg-gray-50 transition duration-150 p-4 border-t border-gray-200 grid grid-cols-7 gap-4 text-sm items-center" data-report-name="Matter Details">
+                        <div class="col-span-2 font-medium text-blue-600 hover:text-blue-800 report-name-link cursor-pointer">Matter Details</div>
+                        <div class="col-span-2 text-gray-600">Provides all the key details related to the Matter object.</div>
+                        <div class="col-span-1 text-gray-600 font-semibold">Matters</div>
+                        <div class="col-span-1 text-gray-500">20 Sep 2025</div>
+                        <div class="col-span-1 flex justify-center space-x-2"> <!-- New Actions Cell -->
+                            <button class="report-action-btn configure configure-btn">Configure</button>
+                            <button class="report-action-btn schedule schedule-btn">Schedule</button>
+                        </div>
+                    </div>
+                     <!-- Example List Item 2 - Updated -->
+                    <div class="report-row bg-white hover:bg-gray-50 transition duration-150 p-4 border-t border-gray-200 grid grid-cols-7 gap-4 text-sm items-center rounded-b-lg" data-report-name="Matter Status Report">
+                        <div class="col-span-2 font-medium text-blue-600 hover:text-blue-800 report-name-link cursor-pointer">Matter Status Report</div>
+                        <div class="col-span-2 text-gray-600">Summary of all open and closed matters by department.</div>
+                        <div class="col-span-1 text-gray-600 font-semibold">Matters</div>
+                        <div class="col-span-1 text-gray-500">15 Oct 2025</div>
+                        <div class="col-span-1 flex justify-center space-x-2"> <!-- New Actions Cell -->
+                            <button class="report-action-btn configure configure-btn">Configure</button>
+                            <button class="report-action-btn schedule schedule-btn">Schedule</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Designer Landing Content -->
+            <div id="content-designer" class="content-view hidden">
+                 <!-- Content remains the same -->
+                 <h2 class="text-3xl font-bold text-gray-800 mb-6">Report Designer</h2>
+                <div id="build-widget-tile" onclick="openWizard()" class="bg-gray-100 p-8 rounded-xl shadow-lg border-2 border-dashed border-gray-400 text-center mb-10 cursor-pointer hover:shadow-xl hover:border-orange-600 transition duration-300">
+                    <h3 class="text-2xl font-extrabold text-orange-600 mb-2">Build your own widget</h3>
+                    <p class="text-gray-500">Start from scratch using a blank canvas and powerful design tools.</p>
+                </div>
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold text-gray-700">Select & Configure any of the Predefined Widgets</h3>
+                    <select class="px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-800 focus:ring-orange-500 focus:border-orange-500 transition duration-150 shadow-sm">
+                        <option value="all" selected>All</option> <option value="matters">Matters</option> <option value="legal-holds">Legal Holds</option> <option value="interviews">Interviews</option> <option value="employees">Employees</option> <option value="ncds">NCDS</option> <option value="requests">Requests</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div data-visual="Raw Data Table" class="visual-tile bg-white p-5 rounded-xl shadow-md border border-gray-200 cursor-pointer hover:shadow-lg hover:border-orange-500 transition duration-200 text-center">
+                        <div class="mb-3 flex justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-9 h-9"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><path d="M3 10h18"/><path d="M10 3v18"/></svg></div>
+                        <p class="text-base font-semibold text-gray-800">Matter Detail List</p>
+                    </div>
+                    <div data-visual="Key Metric" class="visual-tile bg-white p-5 rounded-xl shadow-md cursor-pointer hover:shadow-lg hover:border-orange-500 transition duration-200 text-center">
+                        <div class="mb-3 flex justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-9 h-9"><path d="M12 2a10 10 0 0 0-9.84 8.21C5.34 16.32 8 19 12 19s6.66-2.68 8.84-8.79A10 10 0 0 0 12 2z"/><path d="M12 19V5"/></svg></div>
+                        <p class="text-base font-semibold text-gray-800">Total Matter Count</p>
+                    </div>
+                    <div data-visual="Bar Chart" class="visual-tile bg-white p-5 rounded-xl shadow-md cursor-pointer hover:shadow-lg hover:border-orange-500 transition duration-200 text-center">
+                        <div class="mb-3 flex justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-9 h-9"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-6"/></svg></div>
+                        <p class="text-base font-semibold text-gray-800">Matter Status by Attorney</p>
+                    </div>
+                    <div data-visual="Pie Chart" class="visual-tile bg-white p-5 rounded-xl shadow-md border border-gray-200 cursor-pointer hover:shadow-lg hover:border-orange-500 transition duration-200 text-center">
+                        <div class="mb-3 flex justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-9 h-9"><path d="M21.21 15.82A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></div>
+                        <p class="text-base font-semibold text-gray-800">Matter Type Breakdown</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Designer Canvas Content -->
+            <div id="content-designer-canvas" class="content-view hidden">
+                 <!-- Header -->
+                <div class="mb-4 border-b pb-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <h2 class="text-3xl font-bold text-gray-800">Designer Canvas</h2>
+                        <!-- Actions (Save, Export) -->
+                        <div class="flex items-center space-x-3">
+                            <div class="relative inline-block text-left" id="save-dropdown-container">
+                                <button onclick="toggleSaveDropdown(event)" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 text-sm flex items-center space-x-1"><span>Save</span> <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/></svg></button>
+                                <div id="save-dropdown-menu" class="dropdown-menu absolute right-0 mt-2 hidden origin-top-right bg-white shadow-xl ring-1 ring-black ring-opacity-5 focus:outline-none">
+                                    <div class="py-1"> <a href="#" onclick="showMessage('Action: Saving Report'); toggleSaveDropdown(event)" class="dropdown-item"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-2v6m-2 0h4m-4 0h-4"/></svg> Save</a> <a href="#" onclick="showMessage('Action: Save & Schedule Report'); toggleSaveDropdown(event)" class="dropdown-item"><svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-4 2c3.314 0 6 2.686 6 6s-2.686 6-6 6-6-2.686-6-6 2.686-6 6-6z"/><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/></svg> Save & Schedule</a></div>
+                                </div>
+                            </div>
+                            <button onclick="showMessage('Action: Exporting Report')" class="bg-orange-600 hover:bg-orange-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 text-sm">Export</button>
+                        </div>
+                    </div>
+                </div>
+                 <!-- Main Designer Area -->
+                 <!-- Adjusted height calculation -->
+                <div class="flex h-[calc(100vh-255px)] space-x-6">
+                    <div id="designer-left-pane" class="w-1/3 h-full flex flex-col">
+                        <!-- Container for Builder Mode Toggle -->
+                        <div id="builder-toggle-container">
+                             <!-- UPDATED Toggle Switch with Ask AI -->
+                            <div id="builder-toggle">
+                                <div id="drag-drop-option" onclick="setBuilderMode('drag-drop')" class="toggle-option active">Drag & Drop</div>
+                                <div id="sql-option" onclick="setBuilderMode('sql')" class="toggle-option">SQL Editor</div>
+                                <div id="ai-option" onclick="setBuilderMode('ai')" class="toggle-option">Ask AI</div> <!-- New AI Toggle -->
+                            </div>
+                        </div>
+
+                         <!-- Drag & Drop Component -->
+                        <div id="drag-drop-component" style="display: flex;"> <!-- Initially visible -->
+                             <!-- Action bar -->
+                            <div class="p-3 border-b border-gray-300 flex justify-end space-x-3 bg-white">
+                                <button id="filter-icon-btn" onclick="openFilterModal()" class="action-icon-btn" title="Filters (Build Query)"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 10c-.83 1.07-1.5 2.11-2 3-1.4 2.87-2 4.97-2 6"/><path d="M12 12V2"/><path d="M9 12H3L12 2l9 10h-6"/><path d="M12 22V17"/></svg></button>
+                                <button onclick="openSortModal()" class="action-icon-btn" title="Default Sort Order"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21V3"/><path d="M11 17V3"/><path d="M15 13V3"/><path d="M19 9V3"/><path d="M4 21h16"/></svg></button>
+                                <button onclick="showMessage('Action: Opening Customize Menu for Legend/Style Settings')" class="action-icon-btn" title="Customize Visualization"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0 .33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1.51-1V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+                            </div>
+                             <!-- Inner layout -->
+                            <div class="flex flex-1 space-x-0 h-[calc(100%-54px)]">
+                                <div class="w-1/2 p-4 flex flex-col border-r border-gray-300 bg-gray-50">
+                                    <h3 class="text-base font-bold text-gray-700 mb-2 border-b pb-2">Available Fields</h3>
+                                    <div id="available-fields" class="overflow-y-auto space-y-2 flex-1"></div>
+                                </div>
+                                <div id="designer-right-axis" class="w-1/2 p-4 flex flex-col bg-white">
+                                    <div id="selected-fields-table-view" class="h-full flex flex-col">
+                                        <h3 class="text-base font-bold text-gray-700 mb-2 border-b pb-2">Selected Fields</h3>
+                                        <div id="selected-fields" class="border-2 border-dashed border-gray-300 bg-white p-4 rounded-lg flex-1 overflow-y-auto" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)"> <p id="drop-placeholder" class="text-gray-400 text-center text-sm mt-10">Drag & Drop fields here</p></div>
+                                    </div>
+                                    <div id="selected-fields-chart-view" class="h-full flex flex-col space-y-4 hidden">
+                                        <div class="flex flex-col space-y-2">
+                                            <h3 class="text-base font-bold text-gray-700">Measure</h3>
+                                            <div id="measure-drop-zone" class="measure-field-item h-12" ondragover="handleDragOverMeasure(event)" ondragleave="handleDragLeaveMeasure(event)" ondrop="handleDropMeasure(event)">Drag & Drop Measure field</div>
+                                        </div>
+                                        <div class="flex flex-col space-y-2 flex-1">
+                                            <h3 class="text-base font-bold text-gray-700">Group/Pivot By</h3>
+                                            <div id="group-drop-zone" class="border-2 border-dashed border-gray-300 bg-white p-4 rounded-lg flex-1 overflow-y-auto" ondragover="handleDragOverGroup(event)" ondragleave="handleDragLeaveGroup(event)" ondrop="handleDropGroup(event)"> <p id="group-drop-placeholder" class="text-gray-400 text-center text-sm mt-10">Drag & Drop Dimension field</p></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- SQL Editor Component -->
+                        <div id="sql-editor-component" style="display: none;"> <!-- Initially hidden -->
+                             <textarea id="canvas-sql-area" placeholder='-- Write your SQL query here (e.g., SELECT "Matter Status", COUNT(*) FROM Matters GROUP BY "Matter Status")' class="sql-editor-full w-full border-0 focus:ring-0 p-4 text-gray-900"></textarea>
+                             <div class="p-3 border-t flex justify-end"> <button onclick="runSQLQueryFromCanvas()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-300 text-sm">Run Query</button></div>
+                        </div>
+                        <!-- NEW: AI Builder Component (Inline) -->
+                         <div id="ai-builder-component" style="display: none;"> <!-- Initially hidden -->
+                             <div id="ai-builder-chat-history" class="space-y-4">
+                                 <!-- AI Chat History -->
+                                 <div class="flex justify-start">
+                                     <div class="bg-gray-200 p-3 rounded-xl max-w-xs text-sm text-gray-800">
+                                         Hello! Describe the report you need (e.g., "Show me a chart of open matters by attorney").
+                                     </div>
+                                 </div>
+                             </div>
+                             <div class="flex space-x-3 mt-4"> <!-- Added mt-4 -->
+                                 <input type="text" id="ai-builder-query-input" placeholder="Ask AI..." class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 text-gray-900 shadow-sm">
+                                 <button onclick="runAIQuery()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 text-sm flex-shrink-0">
+                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l4.498-1.499 2.378-7.514a.5.5 0 011.666 0l2.378 7.514 4.498 1.499a1 1 0 001.17-1.409l-7-14z"/></svg>
+                                 </button>
+                             </div>
+                         </div>
+                    </div>
+                     <!-- Preview Interface -->
+                    <div id="preview-interface" class="w-2/3 flex flex-col">
+                        <div class="bg-white p-4 rounded-xl border border-gray-300 shadow-lg flex-1 flex flex-col">
+                            <div id="data-stats-header" class="mb-4 border-b pb-2 flex justify-between items-center text-sm text-gray-600">
+                                <span class="font-semibold text-gray-700">Total Records: <span id="total-records-count" class="text-orange-600">0</span></span> <span id="previewed-records-text" class="italic text-xs"></span>
+                            </div>
+                            <h3 id="preview-title" class="text-xl font-bold text-gray-700 mb-4 border-b pb-2 hidden">Report Preview</h3>
+                            <div id="report-preview-table-container" class="overflow-auto flex-1 relative"></div>
+                        </div>
+                        <div class="mt-6 flex justify-end space-x-3 hidden"> <button class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-6 rounded-lg transition duration-300">Preview Report</button> <button class="bg-orange-600 hover:bg-orange-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-300">Save Report</button></div>
+                    </div>
+                </div>
+            </div>
+
+             <!-- Report Viewer Content -->
+             <div id="content-report-view" class="content-view hidden">
+                <div class="flex justify-between items-center mb-6 border-b pb-4">
+                    <h2 id="report-viewer-title" class="text-3xl font-bold text-gray-800">Viewing Report: [Report Name]</h2>
+                    <div class="flex items-center space-x-3">
+                         <!-- Placeholder Sort/Filter for viewer -->
+                        <button onclick="showMessage('Action: Open Sort Options for Report View')" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition duration-300 text-sm">Sort</button>
+                        <button onclick="showMessage('Action: Open Filter Options for Report View')" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition duration-300 text-sm">Filter</button>
+                    </div>
+                </div>
+                <div id="report-viewer-content" class="overflow-auto">
+                    <!-- Simulated Report Content (Table) will be rendered here -->
+                    <p class="text-gray-500">Report content loading...</p>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Modals (Wizard, Filters, Sort, Date Grouping) -->
+     <!-- Modal Overlay for Visualization Type Selection (WIZARD) -->
+    <div id="visualization-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-5xl p-8 transform transition-all overflow-y-auto max-h-[90vh]">
+            <div class="flex justify-center items-center space-x-6 mb-8"> <span id="step-1-header" class="wizard-header-step active">1. Select the Object</span> <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg> <span id="step-2-header" class="wizard-header-step">2. Select the Visualization Style</span></div>
+            <div id="wizard-container">
+                <div id="wizard-step-1" class="wizard-step">
+                    <div class="flex justify-between items-center mb-6 pb-4"> <h3 class="text-2xl font-bold text-gray-800">Select Data Source</h3> <button id="close-modal-btn-1" class="text-gray-500 hover:text-gray-800 transition" onclick="closeModal()"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></div>
+                    <div class="flex border border-gray-200 rounded-lg overflow-hidden bg-white shadow-lg">
+                        <div id="core-group-list" class="w-1/3 vertical-group-list bg-gray-50"> <div data-group="Matters" class="group-select-item vertical-group-item active">Matters</div> <div data-group="Employees" class="group-select-item vertical-group-item">Employees</div> <div data-group="NCDS" class="group-select-item vertical-group-item">NCDS</div> <div data-group="Legal Holds" class="group-select-item vertical-group-item">Legal Holds</div> <div data-group="Interviews" class="group-select-item vertical-group-item">Interviews</div> <div data-group="Requests" class="group-select-item vertical-group-item">Requests</div></div>
+                        <div id="sub-object-detail" class="flex-1 p-4 bg-white">
+                            <h4 id="sub-object-title" class="text-lg font-semibold text-gray-700 mb-4">Matters: Select Sub-Object</h4>
+                            <div id="matters-sub-groups" class="grid grid-cols-2 gap-4"> <button data-object="Matter Details" class="sub-object-item bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm font-medium">Matter Details</button> <button data-object="Matter Custodians" class="sub-object-item bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm font-medium">Matter Custodians</button> <button data-object="Matter NCDS" class="sub-object-item bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm font-medium">Matter NCDS</button> <button data-object="Matter Notes" class="sub-object-item bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm font-medium">Matter Notes</button> <button data-object="Matter Audit Log" class="sub-object-item bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm font-medium">Matter Audit Log</button> <button data-object="Matter Uploaded Documents List" class="sub-object-item bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm font-medium">Matter Uploaded Documents List</button></div>
+                            <div id="employees-detail" class="hidden text-gray-500 p-4"> <p>Select a specific Employee sub-object to continue.</p> <div class="grid grid-cols-2 gap-4 mt-4"> <button data-object="Employee Details" class="sub-object-item bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm font-medium">Employee Details</button> <button data-object="Employee Holds" class="sub-object-item bg-gray-100 text-gray-700 hover:bg-gray-200 text-sm font-medium">Employee Holds</button></div></div>
+                            <div id="ncds-detail" class="hidden text-gray-500 p-4">Select an NCDS sub-object to continue.</div> <div id="legal-holds-detail" class="hidden text-gray-500 p-4">Select a Legal Hold sub-object to continue.</div> <div id="interviews-detail" class="hidden text-gray-500 p-4">Select an Interviews sub-object to continue.</div> <div id="requests-detail" class="hidden text-gray-500 p-4">Select a Request sub-object to continue.</div>
+                        </div>
+                    </div>
+                    <div class="flex justify-end pt-4 border-t mt-6"> <button id="wizard1-next-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-lg opacity-50 cursor-not-allowed transition duration-300">Next</button></div>
+                </div>
+                <div id="wizard-step-2" class="wizard-step hidden">
+                    <div class="flex justify-between items-center mb-6 border-b pb-4"> <h3 class="text-2xl font-bold text-gray-800">Select the Visualization Style</h3> <button id="close-modal-btn-2" class="text-gray-500 hover:text-gray-800 transition" onclick="closeModal()"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></div>
+                    <h4 class="text-lg font-semibold text-gray-700 mb-4">Available Visuals for <span id="selected-object-display" class="text-orange-600">Object Name</span>:</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+                        <button data-visual="Raw Data Table" class="visual-tile wizard-tile bg-white p-5 rounded-xl shadow-md cursor-pointer hover:shadow-lg hover:border-orange-500 text-center"> <div class="mb-3 flex justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-9 h-9"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M10 3v18"/></svg></div> <p class="text-base font-semibold text-gray-800">Raw Data Table</p></button>
+                        <button data-visual="Pie Chart" class="visual-tile wizard-tile bg-white p-5 rounded-xl shadow-md cursor-pointer hover:shadow-lg hover:border-orange-500 text-center"> <div class="mb-3 flex justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-9 h-9"><path d="M21.21 15.82A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></div> <p class="text-base font-semibold text-gray-800">Pie Chart</p></button>
+                        <button data-visual="Bar Chart" class="visual-tile wizard-tile bg-white p-5 rounded-xl shadow-md cursor-pointer hover:shadow-lg hover:border-orange-500 text-center"> <div class="mb-3 flex justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-9 h-9"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-6"/></svg></div> <p class="text-base font-semibold text-gray-800">Bar Chart</p></button>
+                        <button data-visual="Line Chart" class="visual-tile wizard-tile bg-white p-5 rounded-xl shadow-md cursor-pointer hover:shadow-lg hover:border-orange-500 text-center"> <div class="mb-3 flex justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-9 h-9"><path d="M3 3v18h18"/><path d="M18 17l-4.5-4.5L9 17l-3-3"/></svg></div> <p class="text-base font-semibold text-gray-800">Line Chart</p></button>
+                        <button data-visual="Pivot Table" class="visual-tile wizard-tile bg-white p-5 rounded-xl shadow-md cursor-pointer hover:shadow-lg hover:border-orange-500 text-center"> <div class="mb-3 flex justify-center"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#10b980" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-9 h-9"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><path d="M3 10h18"/><path d="M10 3v18"/><path d="M14 17h4"/> <path d="M14 7h4"/><path d="M7 13v4"/><path d="M17 13h4"/></svg></div> <p class="text-base font-semibold text-gray-800">Pivot Table</p></button>
+                    </div>
+                    <div class="flex justify-between pt-4 border-t mt-6"> <button id="wizard2-prev-btn" class="bg-gray-400 hover:bg-gray-500 text-white font-semibold py-2 px-6 rounded-lg transition duration-300">Back</button> <button id="wizard2-finish-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-lg opacity-50 cursor-not-allowed transition duration-300">Design</button></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Filter Modal -->
+    <div id="filter-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl p-8 transform transition-all max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-center mb-6 border-b pb-4"> <h3 class="text-2xl font-bold text-gray-800">Build Query Filters</h3> <button id="close-filter-modal-btn" class="text-gray-500 hover:text-gray-800 transition" onclick="closeModal()"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></div>
+            <div id="filter-conditions-container" class="space-y-4 overflow-y-auto flex-1 mb-6 pr-2"></div>
+            <div class="flex justify-between items-center pt-4 border-t"> <button id="add-filter-row-btn" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg transition duration-300 text-sm flex items-center space-x-1" onclick="addFilterCondition()"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg> <span>Add New Filter</span></button> <button id="apply-filters-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-300" onclick="applyFilters()">Apply Filters</button></div>
+        </div>
+    </div>
+    <!-- Sort Modal -->
+    <div id="sort-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl p-8 transform transition-all max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-center mb-6 border-b pb-4"> <h3 class="text-2xl font-bold text-gray-800">Set Default Sort Order</h3> <button class="text-gray-500 hover:text-gray-800 transition" onclick="closeModal()"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></div>
+            <div id="sort-conditions-container" class="space-y-3 overflow-y-auto flex-1 mb-6 pr-2"></div>
+            <div class="flex justify-end items-center pt-4 border-t"> <button onclick="applySort()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-300">Apply Sort</button></div>
+        </div>
+    </div>
+    <!-- SQL Modal (Old - kept for reference if needed) -->
+    <div id="sql-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 hidden flex items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl p-6 transform transition-all max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-center mb-4 border-b pb-3"> <h3 class="text-2xl font-bold text-gray-800 flex items-center space-x-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg> <span>Direct SQL Query Editor</span></h3> <button id="close-sql-modal-btn" class="text-gray-500 hover:text-gray-800 transition" onclick="closeModal()"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button></div>
+            <textarea id="sql-query-area" placeholder="-- Write your SQL query here (e.g., SELECT * FROM Matters WHERE Status = 'Open')" class="sql-editor-full w-full border-0 focus:ring-0 p-4 text-gray-900 shadow-inner mb-4"></textarea>
+            <div class="flex justify-between items-center pt-2"> <p class="text-sm text-gray-500">Query results will replace the current Designer Canvas preview.</p> <button onclick="runSQLQuery()" class="bg-orange-600 hover:bg-orange-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-300 text-sm flex-shrink-0">Run Query</button></div>
+        </div>
+    </div>
+    <!-- Date Grouping Popover Container -->
+    <div id="date-grouping-modal" class="fixed inset-0 bg-transparent hidden z-50" onclick="closeModal()"></div>
+
+
+    <!-- Floating Notification Banner -->
+    <div id="notification-banner" class="fixed top-4 right-4 z-[9999] p-4 rounded-lg shadow-xl bg-orange-600 text-white font-semibold transition-transform duration-300 transform translate-x-full opacity-0"></div>
+
+    <script>
+        // --- DATA MODEL & CONSTANTS ---
+        const matterFields = [ { name: "Matter Name", type: "Category" }, { name: "Matter Number", type: "Category" }, { name: "Matter Status", type: "Category" }, { name: "Matter Type", type: "Category" }, { name: "Attorney", type: "Category" }, { name: "Paralegal", type: "Category" }, { name: "Jurisdiction", type: "Category" }, { name: "Team", type: "Category" }, { name: "Business Area Information", type: "Category" }, { name: "No of Custodians", type: "Numeral" }, { name: "No of NCDS", type: "Numeral" }, { name: "No of Notes", type: "Numeral" }, { name: "No of Uploaded Documents", type: "Numeral" }, { name: "No of of Legal Holds", type: "Numeral" }, { name: "No of Interviews", type: "Numeral" }, { name: "No of Requests", type: "Numeral" }, { name: "No of Collections", type: "Numeral" }, { name: "Created Date", type: "Date" }, ];
+        const matterData = []; const matterStatuses = ['Open', 'Closed', 'On Hold', 'Pending']; const matterTypes = ['Litigation', 'Regulatory', 'Investigation']; const attorneys = ['J. Smith', 'L. Baker', 'M. Jones'];
+        for (let i = 1; i <= 20; i++) { const status = matterStatuses[Math.floor(Math.random() * matterStatuses.length)]; const type = matterTypes[Math.floor(Math.random() * matterTypes.length)]; const attorney = attorneys[Math.floor(Math.random() * attorneys.length)]; const start = new Date(2024, 0, 1); const end = new Date(2025, 11, 31); const date = new Date(start.getTime() + Math.random() * (end.getTime() - start.getTime())); const createdDate = date.toISOString().split('T')[0]; matterData.push({"Matter Name": `M-2025-${String(i).padStart(3, '0')}`, "Matter Number": `MN-${String(i).padStart(4, '0')}`, "Matter Status": status, "Matter Type": type, "Attorney": attorney, "Paralegal": (i % 2 === 0) ? 'S. Clark' : 'R. Evans', "Jurisdiction": (i % 4 === 0) ? 'NY' : 'CA', "Team": (i % 5 === 0) ? 'Corporate' : 'IP', "Business Area Information": 'Finance', "No of Custodians": Math.floor(Math.random() * 15) + 1, "No of NCDS": Math.floor(Math.random() * 10), "No of Notes": Math.floor(Math.random() * 50), "No of Uploaded Documents": Math.floor(Math.random() * 200), "No of of Legal Holds": (i % 3 === 0) ? 1 : 0, "No of Interviews": Math.floor(Math.random() * 5), "No of Requests": Math.floor(Math.random() * 8), "No of Collections": Math.floor(Math.random() * 10), "Created Date": createdDate, }); }
+        const dimensionOperators = ['Equals to', 'Does not equals to', 'Contains', 'Does not contains', 'Starts with', 'Ends with', 'Is Null']; const measureOperators = ['Equals to', 'Does not equals to', 'Greater Than', 'Less then', 'Is Null']; const dateOperators = ['Less than the no of days from current date', 'Greater than the no of days from current date', 'Equals to', 'Date Range', 'Is Null']; const dateGroupingOptions = ['Year', 'Month', 'Day'];
+
+        // --- DOM Elements Cache ---
+        const getElem = (id) => document.getElementById(id);
+        const mainTabs = document.querySelectorAll('#main-tabs .tab-item');
+        const buildWidgetTile = getElem('build-widget-tile');
+        const visualizationModal = getElem('visualization-modal');
+        const dateGroupingModal = getElem('date-grouping-modal');
+        const closeModals = document.querySelectorAll('[id^="close-modal-btn"]');
+        const wizardStep1 = getElem('wizard-step-1');
+        const wizardStep2 = getElem('wizard-step-2');
+        const wizard1NextBtn = getElem('wizard1-next-btn');
+        const wizard2PrevBtn = getElem('wizard2-prev-btn');
+        const wizard2FinishBtn = getElem('wizard2-finish-btn');
+        const visualTiles = document.querySelectorAll('.visual-tile');
+        const selectedObjectDisplay = getElem('selected-object-display');
+        const step1Header = getElem('step-1-header');
+        const step2Header = getElem('step-2-header');
+        const groupSelectItems = document.querySelectorAll('.group-select-item');
+        const subObjectDetailContainer = getElem('sub-object-detail');
+        const subObjectTitle = getElem('sub-object-title');
+        const allDetailViews = {'Matters': getElem('matters-sub-groups'),'Employees': getElem('employees-detail'),'NCDS': getElem('ncds-detail'),'Legal Holds': getElem('legal-holds-detail'),'Interviews': getElem('interviews-detail'),'Requests': getElem('requests-detail')};
+        const availableFieldsContainer = getElem('available-fields');
+        const selectedFieldsContainer = getElem('selected-fields');
+        const selectedFieldsTableView = getElem('selected-fields-table-view');
+        const selectedFieldsChartView = getElem('selected-fields-chart-view');
+        const dropPlaceholder = getElem('drop-placeholder');
+        const measureDropZone = getElem('measure-drop-zone');
+        const groupDropZone = getElem('group-drop-zone');
+        const groupDropPlaceholder = getElem('group-drop-placeholder');
+        const reportPreviewContainer = getElem('report-preview-table-container');
+        const saveDropdownContainer = getElem('save-dropdown-container');
+        const saveDropdownMenu = getElem('save-dropdown-menu');
+        const filterIconButton = getElem('filter-icon-btn');
+        const totalRecordsCount = getElem('total-records-count');
+        const previewedRecordsText = getElem('previewed-records-text');
+        const dragDropComponent = getElem('drag-drop-component');
+        const sqlEditorComponent = getElem('sql-editor-component');
+        const dragDropOption = getElem('drag-drop-option');
+        const sqlOption = getElem('sql-option');
+        const aiOption = getElem('ai-option'); // New AI toggle option
+        const canvasSQLArea = getElem('canvas-sql-area');
+        const filterModal = getElem('filter-modal');
+        const filterContainer = getElem('filter-conditions-container');
+        const applyFiltersBtn = getElem('apply-filters-btn');
+        const sortModal = getElem('sort-modal');
+        const sortContainer = getElem('sort-conditions-container');
+        const aiBuilderComponent = getElem('ai-builder-component'); // New AI component
+        const aiBuilderQueryInput = getElem('ai-builder-query-input'); // Input inside AI component
+        const aiBuilderChatHistory = getElem('ai-builder-chat-history'); // Chat history inside AI component
+        const reportViewerTitle = getElem('report-viewer-title');
+        const reportViewerContent = getElem('report-viewer-content');
+        const reportsListContainer = getElem('list-view-matters');
+
+
+        // --- STATE MANAGEMENT ---
+        let activeMainTab = 'reports'; let builderMode = 'drag-drop';
+        let selectedGroup = 'Matters'; let selectedObject = 'Matter Details'; let selectedVisual = 'Raw Data Table'; let selectedFields = []; let selectedMeasure = null; let selectedGroups = []; let canvasSQLQuery = ""; let currentSortConditions = []; let draggedItem = null; let filterConditions = []; let nextFilterId = 1; let activeGroupingField = null; let currentChartInstance = null;
+        let viewingReportName = null;
+
+        // --- CORE UI FUNCTIONS ---
+        function getFieldIcon(type) { const n=`<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 icon-numeral mr-2 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>`; const c=`<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 icon-category mr-2 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V3"/><path d="M19 8H5"/><path d="M19 16H5"/></svg>`; const d=`<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 icon-date mr-2 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`; if(type==="Numeral")return n; if(type==="Date") return d; return c;}
+        function getFieldType(fieldName) { const f=matterFields.find(f=>f.name===fieldName); if(!f) return 'Category'; if(f.type==='Date')return 'Date'; if(f.type==='Numeral')return 'Measure'; return 'Dimension'; }
+        window.showMessage = function(message) { try { const b=getElem('notification-banner'); if(!b) return; b.textContent=message; b.classList.remove('translate-x-full','opacity-0'); b.classList.add('notification-show'); setTimeout(()=>{b.classList.remove('notification-show'); b.classList.add('translate-x-full','opacity-0');},4000); } catch(e){ console.error("Error showing message:", e); } }
+        window.toggleSaveDropdown = function(event) { try { event.stopPropagation(); if(saveDropdownMenu) saveDropdownMenu.classList.toggle('hidden'); } catch(e){ console.error("Error toggling save dropdown:", e); } }
+        window.openWizard = function() { try { if(visualizationModal) visualizationModal.classList.remove('hidden'); goToStep(1); } catch(e){ console.error("Error opening wizard:", e); } }
+        function addDays(date, days) { const r=new Date(date); r.setDate(r.getDate()+days); return r; }
+        function applyFiltersToData(data) { try { const t=new Date(); t.setHours(0,0,0,0); const a=filterConditions.filter(c=>c.operator==='Is Null'||(c.value&&String(c.value).trim()!=='')||c.operator.includes('days from current date')); if(a.length===0)return data; return data.filter(r=>{return a.every(f=>{const n=f.field; const o=f.operator; const v=f.value; const rv=r[n]; if(o==='Is Null')return rv===null||rv===undefined; if(rv===null||rv===undefined)return false; const ft=matterFields.find(f=>f.name===n)?.type; if(ft==='Category'){const rvl=String(rv).toLowerCase(); const fvl=String(v).toLowerCase(); const va=fvl.split(',').map(v=>v.trim()).filter(v=>v); if(va.length>1&&o==='Equals to')return va.includes(rvl); else if(va.length>1&&o==='Does not equals to')return !va.includes(rvl); switch(o){case 'Equals to':return rvl===fvl; case 'Does not equals to':return rvl!==fvl; case 'Contains':return rvl.includes(fvl); case 'Does not contains':return !rvl.includes(fvl); case 'Starts with':return rvl.startsWith(fvl); case 'Ends with':return rvl.endsWith(fvl); default:return false;}}else if(ft==='Numeral'){const rvn=Number(rv); const fvn=Number(v); if(isNaN(rvn)||isNaN(fvn))return false; switch(o){case 'Equals to':return rvn===fvn; case 'Does not equals to':return rvn!==fvn; case 'Greater Than':return rvn>fvn; case 'Less then':return rvn<fvn; default:return false;}}else if(ft==='Date'){const rd=new Date(rv); rd.setHours(0,0,0,0); const rt=rd.getTime(); if(o==='Equals to'){const fd=new Date(v); fd.setHours(0,0,0,0); return rt===fd.getTime();}else if(o==='Date Range'){const[fs,ts]=(v || '').split(' to ').map(s=>s.trim()); let pf=true; let pt=true; if(fs){const frd=new Date(fs); if(!isNaN(frd)){ frd.setHours(0,0,0,0); pf=rt>=frd.getTime();}} if(ts){const tod=new Date(ts); if(!isNaN(tod)){ tod.setHours(0,0,0,0); pt=rt<=tod.getTime();}} return pf&&pt;}else if(o.includes('days from current date')){const d=parseInt(v); if(isNaN(d))return false; if(o.includes('Less than')){const ld=addDays(t,-d); return rt>ld.getTime()&&rt<=t.getTime();}else if(o.includes('Greater than')){const ld=addDays(t,-d); return rt<ld.getTime();}} return false;} return true;});}); } catch(e){ console.error("Error applying filters:", e); return data; } }
+
+
+        // --- RENDER FUNCTIONS ---
+        function renderAvailableFields() { try { if (!availableFieldsContainer) return; availableFieldsContainer.innerHTML=''; const i=selectedVisual==='Raw Data Table'; const s=i?selectedFields.map(f=>f.name):[selectedMeasure?selectedMeasure.name:null,...selectedGroups.map(g=>g.name)].filter(n=>n); const ftd=matterFields.filter(f=>!s.includes(f.name)); ftd.forEach(f=>{const item=document.createElement('div'); item.className='field-item text-gray-800 hover:text-gray-900'; item.setAttribute('data-field-name',f.name); item.setAttribute('data-field-type',f.type); item.innerHTML=`<div class="flex items-center">${getFieldIcon(f.type)}<span>${f.name}</span></div>`; item.setAttribute('draggable','true'); item.addEventListener('dragstart',handleDragStart); if(i){item.onclick=()=>moveFieldToSelected(f);}else{const ft=getFieldType(f.name); if(ft==='Measure'){item.onclick=()=>moveFieldToMeasure(f);}else if(ft==='Dimension'||ft==='Date'){item.onclick=()=>moveFieldToGroup(f);}} availableFieldsContainer.appendChild(item);});} catch(e){ console.error("Error rendering available fields:", e); } }
+        function renderSelectedFields() { try { if (!selectedFieldsContainer || !dropPlaceholder) return; selectedFieldsContainer.innerHTML=''; if(selectedFields.length===0){dropPlaceholder.classList.remove('hidden'); selectedFieldsContainer.appendChild(dropPlaceholder); return;} dropPlaceholder.classList.add('hidden'); selectedFields.forEach((f,i)=>{const item=document.createElement('div'); item.className='field-item field-item-selected text-gray-800'; item.setAttribute('data-field-name',f.name); item.setAttribute('data-field-index',i); item.setAttribute('draggable','true'); item.addEventListener('dragstart',handleDragStart); item.addEventListener('dragover',handleDragOverItem); item.addEventListener('dragleave',handleDragLeaveItem); item.addEventListener('drop',handleDropItem); item.innerHTML=`<div class="flex items-center space-x-2"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-gray-400 cursor-grab" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5h-4"/><path d="M18 9h-4"/><path d="M18 13h-4"/><path d="M6 5h.01"/><path d="M6 9h.01"/><path d="M6 13h.01"/><path d="M6 17h.01"/><path d="M18 17h-4"/></svg>${getFieldIcon(f.type)}<span class="flex-1">${f.name}</span></div><div class="flex items-center space-x-2"><button class="text-gray-500 hover:text-red-600 p-1" onclick="moveFieldToAvailable('${f.name}')"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`; selectedFieldsContainer.appendChild(item);}); renderReportPreview();} catch(e){ console.error("Error rendering selected fields:", e); } }
+        function renderMeasureField() { try { if (!measureDropZone) return; if(selectedMeasure){measureDropZone.innerHTML=`<div class="flex items-center space-x-2">${getFieldIcon(selectedMeasure.type)}<span class="flex-1">${selectedMeasure.name}</span></div><button class="text-gray-500 hover:text-red-600 p-1" onclick="moveFieldFromMeasure()"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>`; measureDropZone.classList.add('active-field');}else{measureDropZone.textContent="Drag & Drop Measure field"; measureDropZone.classList.remove('active-field');} renderReportPreview();} catch(e){ console.error("Error rendering measure field:", e); } }
+        function renderGroupFields() { try { if (!groupDropZone || !groupDropPlaceholder) return; groupDropZone.innerHTML = ''; if (selectedGroups.length === 0) { groupDropPlaceholder.classList.remove('hidden'); groupDropZone.appendChild(groupDropPlaceholder); renderReportPreview(); return; } groupDropPlaceholder.classList.add('hidden'); selectedGroups.forEach((field, index) => { const i=field.type==='Date'; const item=document.createElement('div'); item.className='group-field-item text-gray-800 cursor-grab mb-2'; item.setAttribute('data-field-name',field.name); item.setAttribute('draggable','true'); if(i){item.setAttribute('data-grouping',field.grouping||'Year');} let d=field.name; const g=field.grouping||(i?'Year':'Category'); if(i){d=`${field.name} (Group by: ${g})`;} item.innerHTML=`<div class="flex items-center space-x-2 flex-1"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-gray-400 cursor-grab" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5h-4"/><path d="M18 9h-4"/><path d="M18 13h-4"/><path d="M6 5h.01"/><path d="M6 9h.01"/><path d="M6 13h.01"/><path d="M6 17h.01"/><path d="M18 17h-4"/></svg>${getFieldIcon(field.type)}<span class="flex-1">${d}</span></div><div class="flex items-center space-x-2">${i?`<button class="text-gray-600 hover:text-blue-600 p-1 date-grouping-btn" title="Change Date Grouping (Current: ${g})" onclick="openDateGroupingModal(event, '${field.name}')"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0 .33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1.51-1V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>`:''}<button class="text-gray-500 hover:text-red-600 p-1" onclick="moveFieldFromGroup('${field.name}')"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`; groupDropZone.appendChild(item);}); renderReportPreview();} catch(e){ console.error("Error rendering group fields:", e); } }
+        window.openDateGroupingModal = function(event, fieldName) { try { event.stopPropagation(); const f=selectedGroups.find(f=>f.name===fieldName); if(!f || !dateGroupingModal) return; activeGroupingField=fieldName; const c=f.grouping||'Year'; const b=event.currentTarget.getBoundingClientRect(); let p=`<div class="grouping-popover" style="left: ${b.left-140}px; top: ${b.top+b.height+5}px;">`; dateGroupingOptions.forEach(g=>{const a=g===c; p+=`<div class="grouping-option ${a?'active':''}" onclick="setDateGrouping('${fieldName}', '${g}')">${a?'<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-2" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>':'<span class="h-4 w-4 mr-2"></span>'} Group by ${g}</div>`;}); p+='</div>'; dateGroupingModal.innerHTML=p; dateGroupingModal.classList.remove('hidden'); } catch(e){ console.error("Error opening date grouping modal:", e); } }
+        window.setDateGrouping = function(fieldName, newGrouping) { try { const i=selectedGroups.findIndex(f=>f.name===fieldName); if(i>-1){selectedGroups[i].grouping=newGrouping;} closeModal(); renderGroupFields(); showMessage(`Date field '${fieldName}' is now grouped by: ${newGrouping}.`); } catch(e){ console.error("Error setting date grouping:", e); } }
+
+        // --- REPORT PREVIEW ---
+        window.renderReportPreview = function() {
+            try {
+                if (!reportPreviewContainer) {console.error("Report preview container not found!");return;}
+                reportPreviewContainer.innerHTML = '';
+                if (currentChartInstance) {currentChartInstance.destroy(); currentChartInstance = null;}
+
+                const filteredData = applyFiltersToData(matterData);
+                const totalRecords = filteredData.length;
+                const recordsShown = Math.min(totalRecords, 10);
+                if (totalRecordsCount) totalRecordsCount.textContent = totalRecords;
+                if (!previewedRecordsText) { console.error("Previewed records text element not found"); return; }
+
+                const visual = selectedVisual; const fields = selectedFields; const groups = selectedGroups;
+
+                if (visual === 'Raw Data Table') {
+                    previewedRecordsText.textContent = `Top ${recordsShown} results are previewed`;
+                    if (fields.length === 0) {reportPreviewContainer.innerHTML = '<p class="text-gray-400 text-center text-lg mt-10">Select fields...</p>';return;}
+                    const table = document.createElement('table'); table.className = 'min-w-full divide-y divide-gray-200'; const thead = document.createElement('thead'); thead.className = 'bg-gray-50'; const headerRow = document.createElement('tr'); fields.forEach(f => { const th = document.createElement('th'); th.className = 'px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sticky top-0 bg-gray-50 border-b border-gray-200'; th.textContent = f.name; headerRow.appendChild(th); }); thead.appendChild(headerRow); table.appendChild(thead); const tbody = document.createElement('tbody'); tbody.className = 'bg-white divide-y divide-gray-200'; const dataSlice = filteredData.slice(0, recordsShown); dataSlice.forEach((r, i) => { const br = document.createElement('tr'); br.className = (i % 2 === 0) ? 'bg-white' : 'bg-gray-50'; fields.forEach(f => { const td = document.createElement('td'); td.className = 'px-3 py-4 whitespace-nowrap text-sm text-gray-700'; td.textContent = r[f.name] !== undefined ? r[f.name] : '-'; br.appendChild(td); }); tbody.appendChild(br); }); table.appendChild(tbody); reportPreviewContainer.appendChild(table);
+                } else if (visual === 'Key Metric') {
+                    previewedRecordsText.textContent = `Total Matter Count`; reportPreviewContainer.innerHTML = `<div class="h-full flex flex-col justify-center items-center p-8 bg-gray-50 rounded-lg border border-red-200"><h4 class="text-3xl font-bold text-red-600 mb-2">Total Matter Count</h4><div class="text-7xl font-extrabold text-gray-800">${totalRecords}</div><p class="mt-4 text-sm text-gray-600">Based on ${totalRecords} filtered records.</p></div>`;
+                } else if (visual === 'Pie Chart' || visual === 'Bar Chart' || visual === 'Pivot Table' || visual === 'Line Chart') {
+                    previewedRecordsText.textContent = ''; if (!selectedMeasure || groups.length === 0) { reportPreviewContainer.innerHTML = '<p class="text-gray-400 text-center text-lg mt-10">Drag Measure & Dimension fields...</p>'; return; }
+                    const gf = groups[0].name; const go = groups[0].grouping || 'Category'; const fd = (ds) => { const d=new Date(ds); if(isNaN(d))return ds||'N/A'; if(go==='Year')return d.getFullYear(); if(go==='Month')return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; if(go==='Day')return ds; return ds;}; const ag = filteredData.reduce((acc, r) => { let k = r[gf]; if (groups[0].type === 'Date') k = fd(k); k = k || 'N/A'; acc[k] = (acc[k] || 0) + 1; return acc; }, {}); let ad = Object.entries(ag).map(([key, value]) => ({ key, value })); if (visual === 'Line Chart' && groups[0].type === 'Date' && go !== 'Year') { ad.sort((a, b) => a.key.localeCompare(b.key)); } else { ad.sort((a, b) => b.value - a.value); }
+                    const labels = ad.map(item => item.key); const dataValues = ad.map(item => item.value); const chartColors = ['#ef4444', '#3b82f6', '#10b981', '#fbbf24', '#a78bfa', '#ec4899', '#14b8a6']; const bgColors = labels.map((_, i) => chartColors[i % chartColors.length]); let ct = `Count by ${gf}`; if (groups[0].type === 'Date') ct += ` (Grouped by: ${go})`;
+
+                    if (visual === 'Pie Chart' || visual === 'Bar Chart' || visual === 'Line Chart') {
+                        const canvas = document.createElement('canvas'); canvas.id = 'reportChartCanvas'; canvas.style.cssText = 'display: block; width: 100%; height: 100%;'; reportPreviewContainer.appendChild(canvas); const ctx = canvas.getContext('2d'); if (!ctx) { console.error("Canvas context error"); reportPreviewContainer.innerHTML = `<div class="p-4 bg-red-100 text-red-700">Canvas Error</div>`; return; }
+                        let chartType = 'bar'; let chartOptions = { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: ct, font: { size: 16 }, color: '#374151' }, legend: { display: true, position: 'top', labels: { color: '#4b5563' } } } }; if (visual === 'Pie Chart') { chartType = 'pie'; chartOptions.plugins.legend.position = 'right'; } else if (visual === 'Line Chart') { chartType = 'line'; chartOptions.plugins.legend.display = false; chartOptions.scales = { y: { beginAtZero: true, title: { display: true, text: "Record Count", color: '#4b5563' }, ticks:{color:'#6b7280'}, grid:{color:'#e5e7eb'} }, x: { title: { display: true, text: gf, color: '#4b5563' }, ticks:{color:'#6b7280'}, grid:{color:'#e5e7eb'} } }; } else { chartOptions.scales = { y: { beginAtZero: true, title: { display: true, text: "Record Count", color: '#4b5563' }, ticks:{color:'#6b7280'}, grid:{color:'#e5e7eb'} }, x: { title: { display: true, text: gf, color: '#4b5563' }, ticks:{color:'#6b7280'}, grid:{color:'#e5e7eb'} } }; }
+                        currentChartInstance = new Chart(ctx, { type: chartType, data: { labels: labels, datasets: [{ label: "Record Count", data: dataValues, backgroundColor: bgColors, borderColor: chartType === 'line' ? '#6366f1' : '#fff', borderWidth: chartType === 'line' ? 2 : 1, fill: chartType === 'line' ? false : true, tension: chartType === 'line' ? 0.1 : 0 }] }, options: chartOptions });
+                    } else if (visual === 'Pivot Table') { let pr=ad.map(item=>`<tr><td class="px-6 py-4 border-t font-semibold">${item.key}</td><td class="px-6 py-4 border-t text-right">${item.value}</td></tr>`).join(''); const tc=ad.reduce((s,item)=>s+item.value,0); const ph=`<div class="p-4 bg-gray-50 rounded-lg border border-teal-200 text-gray-700"><h4 class="text-xl font-bold mb-4 text-teal-600">${ct}</h4><table class="w-full"><thead><tr class="bg-gray-200"><th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Group: ${gf}</th><th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Record Count</th></tr></thead><tbody>${pr}<tr class="bg-gray-100 font-bold"><td class="px-6 py-4">Total</td><td class="px-6 py-4 text-right">${tc}</td></tr></tbody></table><p class="mt-4 text-xs text-gray-500">Based on ${totalRecords} records.</p></div>`; reportPreviewContainer.innerHTML=ph;}
+                } else { reportPreviewContainer.innerHTML = '<div class="text-center p-8 text-gray-500">Select fields...</div>'; }
+            } catch (error) { console.error("Error rendering report preview:", error); if (reportPreviewContainer) { reportPreviewContainer.innerHTML = `<div class="p-4 bg-red-100 text-red-700 border border-red-300 rounded">Preview Error: ${error.message}.</div>`; } }
+        }
+
+         // --- Render Report Viewer ---
+         function renderReportViewer(reportName) {
+            try {
+                if(!reportViewerTitle || !reportViewerContent) { console.error("Report viewer elements not found!"); return; }
+                reportViewerTitle.textContent = `Viewing Report: ${reportName}`; reportViewerContent.innerHTML = '';
+                 const table = document.createElement('table'); table.className = 'min-w-full divide-y divide-gray-200'; const thead = document.createElement('thead'); thead.className = 'bg-gray-50'; const headerRow = document.createElement('tr'); const viewerFields = matterFields.slice(0, 5); viewerFields.forEach(f => { const th = document.createElement('th'); th.className = 'px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sticky top-0 bg-gray-50 border-b border-gray-200'; th.textContent = f.name; headerRow.appendChild(th); }); thead.appendChild(headerRow); table.appendChild(thead); const tbody = document.createElement('tbody'); tbody.className = 'bg-white divide-y divide-gray-200'; matterData.forEach((r, i) => { const br = document.createElement('tr'); br.className = (i % 2 === 0) ? 'bg-white' : 'bg-gray-50'; viewerFields.forEach(f => { const td = document.createElement('td'); td.className = 'px-3 py-4 whitespace-nowrap text-sm text-gray-700'; td.textContent = r[f.name] !== undefined ? r[f.name] : '-'; br.appendChild(td); }); tbody.appendChild(br); }); table.appendChild(tbody); reportViewerContent.appendChild(table);
+            } catch(error) { console.error("Error rendering report viewer:", error); if(reportViewerContent) reportViewerContent.innerHTML = `<div class="p-4 bg-red-100 text-red-700">Error rendering report viewer.</div>`; }
+        }
+
+         // --- Navigation Function ---
+         window.navigateTo = function(targetTab) {
+             try { if (targetTab === 'reports') viewingReportName = null; activeMainTab = targetTab; updateUI(); }
+             catch (error) { console.error("Error during navigation:", error); }
+         }
+
+
+        // --- CORE LOGIC ---
+        function hasActiveFilters() { return filterConditions.some(c=>c.operator==='Is Null'||(c.value&&String(c.value).trim()!=='')||c.operator.includes('days from current date'));}
+        function updateFilterIndicator() { try { const i=filterIconButton?.querySelector('.filter-indicator'); if(i)i.remove(); if(hasActiveFilters()){const d=document.createElement('div'); d.className='filter-indicator'; filterIconButton?.appendChild(d);}} catch(e){ console.error("Error updating filter indicator:", e); } }
+        window.applyFilters = function() { try { const h=hasActiveFilters(); renderReportPreview(); updateFilterIndicator(); closeModal(); if(h){showMessage('Filters Applied!');}else{showMessage('Filters cleared.');}} catch(e){ console.error("Error applying filters:", e); } }
+
+        // Updated setBuilderMode to handle 'ai'
+        window.setBuilderMode = function(mode) {
+             try {
+                 if (builderMode === mode) return;
+
+                 if (mode === 'sql') {
+                     if (canvasSQLArea) {
+                         canvasSQLQuery = generateSQLFromCanvas();
+                         canvasSQLArea.value = canvasSQLQuery;
+                     }
+                     showMessage("Switched to SQL Editor...");
+                 } else if (mode === 'drag-drop') {
+                     // Reset or parse SQL - simplified reset for now
+                     selectedFields = matterFields.slice(0, 5);
+                     selectedGroups = matterFields.filter(f => f.name === 'Matter Status');
+                     selectedMeasure = matterFields.find(f => f.name === 'No of Custodians');
+                     showMessage("Switched to Drag & Drop Builder...");
+                 } else if (mode === 'ai') {
+                     showMessage("Switched to Ask AI mode.");
+                     // Clear fields when entering AI mode? Optional.
+                     // selectedFields = []; selectedGroups = []; selectedMeasure = null;
+                 }
+                 builderMode = mode;
+                 updateCanvasView(); // This will handle showing/hiding components
+             } catch (e) {
+                 console.error("Error setting builder mode:", e);
+             }
+         }
+
+        function generateSQLFromCanvas() { try { const o=selectedObject||selectedGroup||'Data'; const t=o.replace(/\s/g,''); let wc=''; if(filterConditions.length>0){const c=filterConditions.map(f=>{const fi=`"${f.field}"`; const op=f.operator; let v=f.value; if(op==='Is Null')return `${fi} IS NULL`; const nv=!(op==='Is Null'||op.includes('days from current date')); if(nv&&(!v || String(v).trim() === ''))return ''; if(matterFields.find(fld=>fld.name===f.field)?.type!=='Date'){if(String(v).includes(',')){const vl=String(v).split(',').map(v=>`'${v.trim()}'`).join(', '); return op.includes('Does not')?`${fi} NOT IN (${vl})`:`${fi} IN (${vl})`;} const so={'Equals to':'=','Does not equals to':'!=','Greater Than':'>','Less then':'<'}[op]; if(so)return `${fi} ${so} '${v}'`; if(op==='Contains')return `${fi} LIKE '%${v}%'`; if(op==='Does not contains')return `${fi} NOT LIKE '%${v}%'`; if(op==='Starts with')return `${fi} LIKE '${v}%'`; if(op==='Ends with')return `${fi} LIKE '%${v}'`;}else{const df=`"${f.field}"`; if(op==='Equals to')return `${df} = DATE '${v}'`; if(op==='Date Range'){const[dfm,dto]=String(v).split(' to '); if(dfm&&dto)return `${df} BETWEEN DATE '${dfm.trim()}' AND DATE '${dto.trim()}'`;} if(op.includes('days from current date')){const dv=parseInt(v)||0; const dFunc=`DATE_SUB(CURDATE(), INTERVAL ${dv} DAY)`; const comp=op.includes('Less than')?`>`:`<`; return `${df} ${comp} ${dFunc}`;}} return '';}).filter(c=>c).join(' AND '); if(c)wc=`\nWHERE ${c}`;} let oc=''; if(currentSortConditions.length>0){const sc=currentSortConditions.map(s=>`"${s.field}" ${s.direction==='Ascending'?'ASC':'DESC'}`); oc=`\nORDER BY ${sc.join(', ')}`;} const isC=selectedVisual!=='Raw Data Table'; if(isC&&selectedVisual!=='Key Metric'){if(selectedGroups.length===0)return `-- Select Group By field.`; const gf=selectedGroups[0].name; const g=selectedGroups[0].grouping||'Category'; const ma=`"RecordCount"`; let gFunc=`"${gf}"`; const gdf=matterFields.find(f=>f.name===gf); if(gdf&&gdf.type==='Date'){if(g==='Year')gFunc=`YEAR("${gf}")`; else if(g==='Month')gFunc=`CONCAT(YEAR("${gf}"), '-', LPAD(MONTH("${gf}"), 2, '0'))`;} return `SELECT ${gFunc} AS "GroupField", COUNT(*) AS ${ma}\nFROM ${t}${wc}\nGROUP BY "GroupField"${oc}\nLIMIT 20`;}else if(selectedVisual==='Key Metric'){return `SELECT COUNT(*) AS "TotalRecords"\nFROM ${t}${wc}`;}else{const fl=selectedFields.length>0?selectedFields.map(f=>`"${f.name}"`).join(', '):'*'; return `SELECT ${fl}\nFROM ${t}${wc}${oc}\nLIMIT 20`;}} catch(e){console.error("Error generating SQL:",e); return `-- Error: ${e.message}`;}}
+
+        // Updated updateCanvasView with explicit display styles
+        function updateCanvasView() {
+             try {
+                 const isTableView = selectedVisual === 'Raw Data Table';
+
+                 // Explicitly show the active component and hide others using display style
+                 const showDnD = builderMode === 'drag-drop';
+                 const showSQL = builderMode === 'sql';
+                 const showAI = builderMode === 'ai';
+
+                 // --- Explicit Visibility Control using STYLE ---
+                 if(dragDropComponent) dragDropComponent.style.display = showDnD ? 'flex' : 'none';
+                 if(sqlEditorComponent) sqlEditorComponent.style.display = showSQL ? 'flex' : 'none';
+                 if(aiBuilderComponent) aiBuilderComponent.style.display = showAI ? 'flex' : 'none';
+                 // --- End Explicit Visibility ---
+
+
+                 // Update Toggle Active State
+                 if(dragDropOption) dragDropOption.classList.toggle('active', showDnD);
+                 if(sqlOption) sqlOption.classList.toggle('active', showSQL);
+                 if(aiOption) aiOption.classList.toggle('active', showAI); // Update AI toggle
+
+                 // Update D&D sub-components only if D&D is active and shown
+                 if (showDnD) {
+                      if(selectedFieldsTableView) selectedFieldsTableView.classList.toggle('hidden',!isTableView);
+                      if(selectedFieldsChartView) selectedFieldsChartView.classList.toggle('hidden',isTableView);
+                     renderAvailableFields();
+                     if (isTableView) {
+                         renderSelectedFields();
+                     } else {
+                         renderMeasureField();
+                         renderGroupFields();
+                     }
+                 } else if (showSQL) {
+                     if (canvasSQLArea) canvasSQLArea.value = generateSQLFromCanvas();
+                 }
+                  // AI mode doesn't need field rendering, just preview (already handled by hiding others)
+
+                 renderReportPreview(); // Render preview regardless of builder mode
+                 updateFilterIndicator();
+             } catch(error) {
+                  console.error("Error updating canvas view:", error);
+                  const previewContainer = getElem('report-preview-table-container');
+                  if(previewContainer) previewContainer.innerHTML = `<div class="p-4 text-red-600">Error updating canvas view: ${error.message}</div>`;
+             }
+         }
+
+        // Updated updateUI - Removed breadcrumb update
+        function updateUI() {
+             try {
+                 // Update Main Tabs Visually
+                 mainTabs.forEach(tab => {
+                     const tabId = tab.getAttribute('data-tab');
+                     const isDesignerRelated = activeMainTab === 'designer-canvas' || activeMainTab === 'designer';
+                     const isReportRelated = activeMainTab === 'report-view' || activeMainTab === 'reports';
+                     let isActive = false;
+                     if (tabId === 'designer' && isDesignerRelated) isActive = true;
+                     else if (tabId === 'reports' && isReportRelated) isActive = true;
+                     tab.classList.toggle('active', isActive);
+                 });
+
+                 // Hide all content views
+                 document.getElementById('content-reports')?.classList.add('hidden');
+                 document.getElementById('content-designer')?.classList.add('hidden');
+                 document.getElementById('content-designer-canvas')?.classList.add('hidden');
+                 document.getElementById('content-report-view')?.classList.add('hidden');
+
+                 // Show the active content view
+                 const targetViewId = `content-${activeMainTab}`;
+                 const targetView = getElem(targetViewId);
+
+                 if (targetView) {
+                     targetView.classList.remove('hidden');
+                     if (activeMainTab === 'designer-canvas') updateCanvasView();
+                     else if (activeMainTab === 'report-view' && viewingReportName) renderReportViewer(viewingReportName);
+                 } else if (activeMainTab === 'reports') {
+                     getElem('content-reports')?.classList.remove('hidden');
+                 } else { console.warn("Target view not found:", activeMainTab); }
+
+             } catch (error) {
+                  console.error("Error in updateUI:", error);
+                  const dp = getElem('detail-pane');
+                  if(dp) dp.textContent = `UI Update Error: ${error.message}`;
+             }
+        }
+        function goToStep(step) { if(wizardStep1) wizardStep1.classList.toggle('hidden',step!==1); if(wizardStep2) wizardStep2.classList.toggle('hidden',step!==2); if(step1Header) step1Header.classList.toggle('active',step===1); if(step2Header) step2Header.classList.toggle('active',step===2); if(step===2 && selectedObjectDisplay){selectedObjectDisplay.textContent=selectedObject||'Unknown Object';} }
+        function toggleNextButton() { if(!wizard1NextBtn) return; const i=selectedObject!==null; wizard1NextBtn.disabled=!i; wizard1NextBtn.classList.toggle('opacity-50',!i); wizard1NextBtn.classList.toggle('cursor-not-allowed',!i); wizard1NextBtn.classList.toggle('hover:bg-blue-700',i); }
+        function toggleFinishButton() { if(!wizard2FinishBtn) return; const i=selectedVisual!==null; wizard2FinishBtn.disabled=!i; wizard2FinishBtn.classList.toggle('opacity-50',!i); wizard2FinishBtn.classList.toggle('cursor-not-allowed',!i); wizard2FinishBtn.classList.toggle('hover:bg-blue-700',i); }
+        function updateSubObjectDetail(groupName) { try { Object.values(allDetailViews).forEach(v=>{if(v)v.classList.add('hidden');}); const d=allDetailViews[groupName]; if(d)d.classList.remove('hidden'); if(subObjectTitle) subObjectTitle.textContent=`${groupName}: Select Sub-Object`;} catch(e){console.error("Error updating sub object detail:", e);}}
+        function resetSelections() { try { selectedObject='Matter Details'; selectedVisual='Raw Data Table'; selectedGroup='Matters'; document.querySelectorAll('.wizard-tile').forEach(t=>t.classList.remove('selected')); document.querySelectorAll('.sub-object-item').forEach(i=>i.classList.remove('selected')); groupSelectItems.forEach(i=>{i.classList.remove('active'); if(i.getAttribute('data-group')==='Matters')i.classList.add('active');}); updateSubObjectDetail('Matters'); const m=document.querySelector('#matters-sub-groups [data-object="Matter Details"]'); if(m){document.querySelectorAll('#sub-object-detail .sub-object-item').forEach(b=>b.classList.remove('selected')); m.classList.add('selected');} const r=document.querySelector('#wizard-step-2 [data-visual="Raw Data Table"]'); if(r){document.querySelectorAll('#wizard-step-2 .visual-tile').forEach(t=>t.classList.remove('selected')); r.classList.add('selected');} toggleNextButton(); toggleFinishButton();} catch(e){console.error("Error resetting selections:", e);}}
+
+        // --- DESIGNER CANVAS FUNCTIONS ---
+        window.moveFieldToSelected = function(field) { try { selectedFields.push(field); renderAvailableFields(); renderSelectedFields(); } catch(e){ console.error("Error moving field to selected:", e); }}
+        window.moveFieldToAvailable = function(fieldName) { try { selectedFields=selectedFields.filter(f=>f.name!==fieldName); renderAvailableFields(); renderSelectedFields(); } catch(e){ console.error("Error moving field to available:", e); }}
+        window.moveFieldToMeasure = function(field) { try { selectedMeasure=field; renderAvailableFields(); renderMeasureField(); } catch(e){ console.error("Error moving field to measure:", e); }}
+        window.moveFieldFromMeasure = function() { try { selectedMeasure=null; renderAvailableFields(); renderMeasureField(); } catch(e){ console.error("Error moving field from measure:", e); }}
+        window.moveFieldFromGroup = function(fieldName) { try { selectedGroups = selectedGroups.filter(f => f.name !== fieldName); renderAvailableFields(); renderGroupFields(); } catch(e){ console.error("Error moving field from group:", e); }}
+        window.moveFieldToGroup = function(field) { try { const ft=getFieldType(field.name); if(ft!=='Dimension'&&ft!=='Date'){showMessage("Only Dimension or Date..."); return;} if(selectedGroups.length>=1){showMessage("Only one Dimension field..."); return;} if(field.type==='Date'){const cf={...field,grouping:'Year'}; selectedGroups.push(cf);}else{selectedGroups.push(field);} renderAvailableFields(); renderGroupFields();} catch(e){console.error("Error moving field to group:", e)}}
+
+        // --- DnD LOGIC ---
+        function handleDragStart(e) { try { draggedItem=e.target; e.dataTransfer.effectAllowed='move'; const fn=draggedItem.getAttribute('data-field-name'); e.dataTransfer.setData('text/plain',fn); e.dataTransfer.setData('field-type',getFieldType(fn)); setTimeout(()=>{if(draggedItem)draggedItem.classList.add('hidden');},0); } catch(error){console.error("Drag start error:", error)}}
+        window.handleDragOver = function(e) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move'; }
+        window.handleDragLeave = function(e) { try { e.target.classList.remove('drag-over-zone');} catch(error){console.error("Drag leave error:", error)}}
+        window.handleDrop = function(e) { try { e.preventDefault(); e.stopPropagation(); const fn=e.dataTransfer.getData('text/plain'); if(draggedItem)draggedItem.classList.remove('hidden'); draggedItem=null; if(fn&&!selectedFields.some(f=>f.name===fn)){const fd=matterFields.find(f=>f.name===fn); if(fd)moveFieldToSelected(fd);}} catch(error){console.error("Drop error:", error)}}
+        function handleDragOverItem(e) { try { e.preventDefault(); e.stopPropagation(); const t=e.currentTarget; if(t===draggedItem)return; Array.from(selectedFieldsContainer?.children || []).forEach(c=>c.classList.remove('drag-over')); const r=t.getBoundingClientRect(); const i=e.clientY<r.top+(r.height/2); if(t){t.classList.add('drag-over'); t.style.borderTop=i?'3px solid #ef4444':'1px solid transparent'; t.style.borderBottom=i?'1px solid transparent':'3px solid #ef4444'; e.dataTransfer.dropEffect='move';}} catch(error){console.error("Drag over item error:", error)}}
+        function handleDragLeaveItem(e) { try { e.stopPropagation(); e.currentTarget.classList.remove('drag-over'); e.currentTarget.style.borderTop='1px solid #3b82f6'; e.currentTarget.style.borderBottom='1px solid #3b82f6';} catch(error){console.error("Drag leave item error:", error)}}
+        function handleDropItem(e) { try { e.preventDefault(); e.stopPropagation(); const t=e.currentTarget; if(!draggedItem||draggedItem===t){if(draggedItem)draggedItem.classList.remove('hidden'); draggedItem=null; return;} Array.from(selectedFieldsContainer?.children || []).forEach(c=>{c.classList.remove('drag-over'); c.style.borderTop='1px solid #3b82f6'; c.style.borderBottom='1px solid #3b82f6';}); const dfn=draggedItem.getAttribute('data-field-name'); const tfn=t.getAttribute('data-field-name'); const di=selectedFields.findIndex(f=>f.name===dfn); let ti=selectedFields.findIndex(f=>f.name===tfn); const r=t.getBoundingClientRect(); const i=e.clientY<r.top+(r.height/2); if(!i){ti+=1;} if(di>-1&&di!==ti){const[rm]=selectedFields.splice(di,1); if(di<ti){ti-=1;} selectedFields.splice(ti,0,rm); renderSelectedFields();} if(draggedItem)draggedItem.classList.remove('hidden'); draggedItem=null;} catch(error){console.error("Drop item error:", error)}}
+        window.handleDragOverMeasure = function(e) { try { e.preventDefault(); e.stopPropagation(); const ft=getFieldType(e.dataTransfer.getData('text/plain')); if(ft==='Measure'){e.dataTransfer.dropEffect='copy'; measureDropZone?.classList.add('drag-over-zone');}else{e.dataTransfer.dropEffect='none';}} catch(error){console.error("Drag over measure error:", error)}}
+        window.handleDragLeaveMeasure = function(e) { try { measureDropZone?.classList.remove('drag-over-zone');} catch(error){console.error("Drag leave measure error:", error)}}
+        window.handleDropMeasure = function(e) { try { e.preventDefault(); e.stopPropagation(); measureDropZone?.classList.remove('drag-over-zone'); const fn=e.dataTransfer.getData('text/plain'); const ft=getFieldType(fn); const f=matterFields.find(fld=>fld.name===fn); if(ft==='Measure'&&f){selectedMeasure=f; renderAvailableFields(); renderMeasureField();} if(draggedItem){draggedItem.classList.remove('hidden'); draggedItem=null;}} catch(error){console.error("Drop measure error:", error)}}
+        window.handleDragOverGroup = function(e) { try { e.preventDefault(); e.stopPropagation(); const ft=getFieldType(e.dataTransfer.getData('text/plain')); if(selectedGroups.length===0&&(ft==='Dimension'||ft==='Date')){e.dataTransfer.dropEffect='copy'; groupDropZone?.classList.add('drag-over-zone');}else{e.dataTransfer.dropEffect='none'; groupDropZone?.classList.remove('drag-over-zone');}} catch(error){console.error("Drag over group error:", error)}}
+        window.handleDragLeaveGroup = function(e) { try { groupDropZone?.classList.remove('drag-over-zone');} catch(error){console.error("Drag leave group error:", error)}}
+        window.handleDropGroup = function(e) { try { e.preventDefault(); e.stopPropagation(); groupDropZone?.classList.remove('drag-over-zone'); if(selectedGroups.length>=1){showMessage("Only one Dimension field..."); if(draggedItem)draggedItem.classList.remove('hidden'); draggedItem=null; return;} const fn=e.dataTransfer.getData('text/plain'); const ft=getFieldType(fn); const f=matterFields.find(fld=>fld.name===fn); if((ft==='Dimension'||ft==='Date')&&f){if(f.type==='Date'){const cf={...f,grouping:'Year'}; selectedGroups.push(cf);}else{selectedGroups.push(f);} renderAvailableFields(); renderGroupFields();}else{showMessage("Only Dimension or Date fields...");} if(draggedItem){draggedItem.classList.remove('hidden'); draggedItem=null;}} catch(error){console.error("Drop group error:", error)}}
+
+        // --- FILTER MODAL FUNCTIONS ---
+        window.openFilterModal = function() { try { if(filterModal) filterModal.classList.remove('hidden'); if(filterConditions.length===0)addFilterCondition(); renderFilterRows(); } catch(e){ console.error("Error opening filter modal:", e); } }
+        window.closeFilterModal = function() { try { if(filterModal) filterModal.classList.add('hidden'); renderReportPreview(); } catch(e){ console.error("Error closing filter modal:", e); } }
+        window.closeModal = function() { try { if(visualizationModal) visualizationModal.classList.add('hidden'); if(filterModal) filterModal.classList.add('hidden'); if(sortModal) sortModal.classList.add('hidden'); /* aiModal removed */ /* sqlModal is old */ if(dateGroupingModal) dateGroupingModal.classList.add('hidden'); } catch(e){ console.error("Error closing modal:", e); } }
+        function getOperatorsForField(fieldName) { const ct=matterFields.find(f=>f.name===fieldName)?.type; if(ct==='Numeral')return measureOperators; else if(ct==='Date')return dateOperators; else return dimensionOperators;}
+        window.updateDateRangeValue = function(id, dateKey, dateValue) { const c=filterConditions.find(c=>c.id===id); if(c&&c.operator==='Date Range'){if(!c.value||!c.value.includes(' to ')){c.value=' to ';} let[vf,vt]=c.value.split(' to '); if(dateKey==='from'){vf=dateValue;}else if(dateKey==='to'){vt=dateValue;} c.value=`${vf.trim()} to ${vt.trim()}`; if(!vf.trim()&&!vt.trim()){c.value='';}}}
+        function renderFilterRows() { try { if(!filterContainer) return; filterContainer.innerHTML=''; filterConditions.forEach(c=>{const r=document.createElement('div'); r.id=`filter-row-${c.id}`; r.className='bg-gray-50 p-4 rounded-lg shadow-sm border border-gray-200 flex items-center space-x-4'; const fs=document.createElement('select'); fs.className='w-1/3 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 text-sm'; matterFields.forEach(f=>{const o=document.createElement('option'); o.value=f.name; o.textContent=f.name; if(f.name===c.field)o.selected=true; fs.appendChild(o);}); fs.onchange=e=>{c.operator=getOperatorsForField(e.target.value)[0]; c.value=''; updateFilterCondition(c.id,'field',e.target.value); renderFilterRows();}; const ops=getOperatorsForField(c.field); const os=document.createElement('select'); os.className='w-1/4 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 text-sm'; ops.forEach(op=>{const o=document.createElement('option'); o.value=op; if(op==='Less than the no of days from current date')o.textContent='< (Days)'; else if(op==='Greater than the no of days from current date')o.textContent='> (Days)'; else o.textContent=op; if(op===c.operator)o.selected=true; os.appendChild(o);}); os.onchange=e=>{updateFilterCondition(c.id,'operator',e.target.value); renderFilterRows();}; const va=document.createElement('div'); va.id=`value-area-${c.id}`; let vF=''; let vT=''; const iDR=c.operator==='Date Range'; const iDO=c.operator.includes('days from current date'); const iETD=c.operator==='Equals to'&&matterFields.find(f=>f.name===c.field)?.type==='Date'; const iDim=matterFields.find(f=>f.name===c.field)?.type==='Category'; if(iDR&&c.value&&c.value.includes(' to ')){[vF,vT]=c.value.split(' to ').map(v=>v.trim());}else{vF=c.value;} if(iDR){va.className='flex-1 grid grid-cols-2 gap-2'; va.innerHTML=`<input type="text" placeholder="From Date (YYYY-MM-DD)" value="${vF}" class="col-span-1 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 text-sm" oninput="updateDateRangeValue(${c.id}, 'from', this.value)"><input type="text" placeholder="To Date (YYYY-MM-DD)" value="${vT}" class="col-span-1 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 text-sm" oninput="updateDateRangeValue(${c.id}, 'to', this.value)">`;}else if(iDO){va.className='flex-1'; va.innerHTML=`<input type="number" placeholder="Number of Days" value="${vF}" min="1" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 text-sm" oninput="updateFilterCondition(${c.id}, 'value', this.value)">`;}else if(iETD){va.className='flex-1'; va.innerHTML=`<input type="date" value="${vF}" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 text-sm" oninput="updateFilterCondition(${c.id}, 'value', this.value)">`;}else if(c.operator==='Is Null'){va.className='flex-1'; va.innerHTML=`<span class="text-gray-500 text-sm italic">No value required</span>`;}else{let iT='text'; let pH=iDim?'Enter value(s)... (comma separated)':'Enter numeric value...'; if(matterFields.find(f=>f.name===c.field)?.type==='Numeral')iT='number'; va.className='flex-1'; va.innerHTML=`<input type="${iT}" placeholder="${pH}" value="${vF}" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-900 text-sm" oninput="updateFilterCondition(${c.id}, 'value', this.value)" onfocus="${iDim?`simulateMultiSelect('${c.field}')`:''}">`;} const rm=document.createElement('button'); rm.className='text-red-500 hover:text-red-700 p-1 rounded transition duration-150 flex-shrink-0'; rm.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>`; rm.onclick=()=>removeFilterCondition(c.id); r.appendChild(fs); r.appendChild(os); va.classList.add('w-2/5'); r.appendChild(va); r.appendChild(rm); filterContainer.appendChild(r);}); } catch(error){console.error("Error rendering filter rows:", error);}}
+        window.simulateMultiSelect = function(fieldName) { try { const u=[...new Set(matterData.map(d=>d[fieldName]))].filter(v=>v!==undefined&&v!==null); let m=`Simulated Multi-Select Panel for **${fieldName}**:\n\nAvailable Options (max 5):\n`; u.slice(0,5).forEach((v,i)=>{m+=`${i+1}. ${v}\n`;}); m+=`\n**Instructions:** ...enter values separated by commas...`; if(event.type==='focus')showMessage('Tip: Enter comma-separated values...'); } catch(e){ console.error("Error simulating multi-select:", e); } }
+        function updateFilterCondition(id, key, value) { try { const c=filterConditions.find(c=>c.id===id); if(c){c[key]=value; if(key==='field'||key==='operator'){if(key==='operator')c.value=''; renderFilterRows();}}} catch(e){ console.error("Error updating filter condition:", e); } }
+        function addFilterCondition() { try { const n={id:nextFilterId++,field:matterFields[0].name,operator:getOperatorsForField(matterFields[0].name)[0],value:''}; filterConditions.push(n); renderFilterRows();} catch(e){ console.error("Error adding filter condition:", e); } }
+        function removeFilterCondition(id) { try { filterConditions=filterConditions.filter(c=>c.id!==id); renderFilterRows();} catch(e){ console.error("Error removing filter condition:", e); } }
+
+        // --- SORT MODAL FUNCTIONS ---
+        window.openSortModal = function() { try { const i=selectedVisual==='Raw Data Table'; const ffs=i?(selectedFields.length>0?selectedFields:matterFields.slice(0,5)):(selectedGroups.length>0?selectedGroups:matterFields.slice(0,5)); if(ffs.length===0){showMessage(`Please add fields first...`); return;} const nsc=ffs.map(f=>{const e=currentSortConditions.find(s=>s.field===f.name); return e||{field:f.name,direction:'None'};}); currentSortConditions=nsc; if(sortModal) sortModal.classList.remove('hidden'); renderSortOptions();} catch(e){ console.error("Error opening sort modal:", e); } }
+        window.closeSortModal = function() { if(sortModal) sortModal.classList.add('hidden'); }
+        function renderSortOptions() { try { if(!sortContainer) return; sortContainer.innerHTML=''; if(currentSortConditions.length===0){sortContainer.innerHTML='<p>No fields available.</p>'; return;} const sd=['None','Ascending','Descending']; currentSortConditions.forEach((s,i)=>{const r=document.createElement('div'); r.className='bg-white p-3 rounded-lg shadow-sm border border-gray-200 flex items-center space-x-4'; const fn=document.createElement('span'); fn.className='w-1/2 font-medium text-gray-800 flex items-center'; fn.innerHTML=`${i+1}. &nbsp; ${getFieldIcon(matterFields.find(f=>f.name===s.field)?.type)} ${s.field}`; const ss=document.createElement('select'); ss.className='w-1/2 px-3 py-2 border border-gray-300 rounded-lg text-gray-900 text-sm'; ss.setAttribute('data-field-index',i); ss.onchange=e=>{const fi=e.target.getAttribute('data-field-index'); currentSortConditions[fi].direction=e.target.value;}; sd.forEach(d=>{const o=document.createElement('option'); o.value=d; o.textContent=d; if(d===s.direction)o.selected=true; ss.appendChild(o);}); r.appendChild(fn); r.appendChild(ss); sortContainer.appendChild(r);});} catch(error){console.error("Error rendering sort options:", error);}}
+        window.applySort = function() { try { const fs=currentSortConditions.filter(s=>s.direction!=='None'); let m=`Sort Applied (${fs.length} active):\n`; if(fs.length>0){fs.forEach(s=>{m+=`- ${s.field}: ${s.direction}\n`;}); showMessage(m);}else{showMessage('Sort cleared.');} currentSortConditions=fs; closeModal(); updateCanvasView();} catch(e){ console.error("Error applying sort:", e); } }
+
+        // --- AI Inline Functions ---
+        window.runAIQuery = function() {
+             try {
+                 if (!aiBuilderQueryInput || !aiBuilderChatHistory) return;
+                 const query = aiBuilderQueryInput.value.trim();
+                 if (!query) return;
+
+                 const userMsg = document.createElement('div');
+                 userMsg.className = 'flex justify-end mb-2';
+                 userMsg.innerHTML = `<div class="bg-blue-100 p-3 rounded-xl max-w-xs text-sm text-gray-800">${query}</div>`;
+                 aiBuilderChatHistory.appendChild(userMsg);
+
+                 setTimeout(() => {
+                     const aiMsg = document.createElement('div');
+                     aiMsg.className = 'flex justify-start mb-2';
+                     aiMsg.innerHTML = `
+                         <div class="bg-gray-200 p-3 rounded-xl max-w-xs text-sm text-gray-800">
+                             **AI:** Simulating analysis for "${query}". Found **Bar Chart** of **Matter Status** by **Attorney**. Click below to apply.
+                             <div class="mt-2 text-xs text-blue-600 cursor-pointer hover:underline" onclick="transferAIToCanvas('${query}')">Apply to Canvas</div>
+                         </div>`;
+                     aiBuilderChatHistory.appendChild(aiMsg);
+                     aiBuilderChatHistory.scrollTop = aiBuilderChatHistory.scrollHeight;
+                 }, 800);
+
+                 aiBuilderQueryInput.value = '';
+             } catch (e) {
+                 console.error("Error running AI query:", e);
+             }
+         }
+        window.transferAIToCanvas = function(query) {
+             try {
+                 selectedObject = 'Matter Details';
+                 selectedVisual = 'Bar Chart';
+                 selectedFields = [];
+                 selectedMeasure = matterFields.find(f => f.name === 'No of Custodians');
+                 selectedGroups = matterFields.filter(f => f.name === 'Matter Status');
+                 builderMode = 'drag-drop'; // Switch back to D&D mode
+                 navigateTo('designer-canvas');
+                 showMessage(`AI configured canvas for: "${query}"`);
+             } catch (e) {
+                 console.error("Error transferring AI to canvas:", e);
+             }
+         }
+
+        // --- SQL Functions ---
+        window.runSQLQueryFromCanvas = function() { try { if (!canvasSQLArea) return; const q=canvasSQLArea.value.trim(); if(!q){showMessage("Please enter SQL query."); return;} const iA=q.toLowerCase().includes('group by'); if(iA){selectedVisual='Bar Chart'; selectedMeasure=matterFields.find(f=>f.name==='No of Custodians'); selectedGroups=matterFields.filter(f=>f.name==='Matter Status');}else{selectedVisual='Raw Data Table'; selectedFields=matterFields.filter((_,i)=>i<5); selectedMeasure=null; selectedGroups=[];} selectedObject='Custom SQL'; builderMode = 'drag-drop'; navigateTo('designer-canvas'); showMessage(`Query Executed: Preview updated...`);} catch(e){ console.error("Error running SQL from canvas:", e); } }
+
+        // --- INITIALIZATION & EVENT LISTENERS ---
+        mainTabs.forEach(t=>{t.addEventListener('click',function(){ try { navigateTo(this.getAttribute('data-tab')); } catch(e){ console.error("Tab click error:", e); } });});
+        if(buildWidgetTile) buildWidgetTile.addEventListener('click',function(){ try { if(visualizationModal) visualizationModal.classList.remove('hidden'); goToStep(1); } catch(e){ console.error("Build widget click error:", e); } });
+        document.querySelectorAll('#content-designer .visual-tile').forEach(t=>{t.addEventListener('click',function(){ try { selectedObject='Matter Details'; selectedVisual=this.getAttribute('data-visual'); selectedFields=[]; selectedMeasure=null; selectedGroups=[]; if(selectedVisual==='Raw Data Table'){selectedFields=matterFields.filter((_,i)=>i<3);}else if(['Pie Chart','Bar Chart','Pivot Table','Line Chart'].includes(selectedVisual)){selectedMeasure=matterFields.find(f=>f.name==='No of Custodians'); const dgf=matterFields.find(f=>f.name==='Matter Status'); if(dgf)selectedGroups=[{...dgf}]; else selectedGroups=[];}else if(selectedVisual==='Key Metric'){selectedMeasure=matterFields.find(f=>f.name==='No of Custodians'); selectedGroups=[];} closeModal(); builderMode = 'drag-drop'; navigateTo('designer-canvas'); showMessage(`Predefined Report Loaded: ${selectedVisual}...`);} catch(e){ console.error("Predefined tile click error:", e); } });});
+        closeModals.forEach(b=>{b.addEventListener('click',closeModal);});
+        if(visualizationModal) visualizationModal.addEventListener('click',function(e){if(e.target===visualizationModal)closeModal();});
+        if(document.getElementById('core-group-list')) document.getElementById('core-group-list').addEventListener('click',function(e){ try { const i=e.target.closest('.group-select-item'); if(i){groupSelectItems.forEach(it=>it.classList.remove('active')); i.classList.add('active'); selectedGroup=i.getAttribute('data-group'); selectedObject=null; updateSubObjectDetail(selectedGroup); toggleNextButton(); if(selectedGroup==='Matters'){selectedObject='Matter Details'; const d=document.querySelector('#matters-sub-groups [data-object="Matter Details"]'); const a=document.querySelectorAll('#matters-sub-groups button'); a.forEach(b=>b.classList.remove('selected')); if(d)d.classList.add('selected'); toggleNextButton();}}} catch(e){ console.error("Group select error:", e); } });
+        if(subObjectDetailContainer) subObjectDetailContainer.addEventListener('click',function(e){ try { const t=e.target.closest('.sub-object-item'); if(t){const c=t.parentElement; if(c) c.querySelectorAll('.sub-object-item').forEach(b=>b.classList.remove('selected')); t.classList.add('selected'); selectedObject=t.getAttribute('data-object'); toggleNextButton();}} catch(e){ console.error("Sub-object select error:", e); } });
+        if(wizard1NextBtn) wizard1NextBtn.addEventListener('click',function(){ try { if(!this.disabled)goToStep(2); } catch(e){ console.error("Wizard next error:", e); } });
+        document.querySelectorAll('#wizard-step-2 .visual-tile').forEach(t=>{t.addEventListener('click',function(){ try { document.querySelectorAll('#wizard-step-2 .visual-tile').forEach(ti=>ti.classList.remove('selected')); this.classList.add('selected'); selectedVisual=this.getAttribute('data-visual'); toggleFinishButton();} catch(e){ console.error("Visual tile select error:", e); } });});
+        if(wizard2PrevBtn) wizard2PrevBtn.addEventListener('click',function(){ try { goToStep(1); } catch(e){ console.error("Wizard prev error:", e); } });
+        // Corrected Wizard Finish Button Listener
+        if(wizard2FinishBtn) wizard2FinishBtn.addEventListener('click',function() {
+             try {
+                 if (!this.disabled) {
+                     closeModal();
+                     selectedFields=[]; selectedGroups=[]; selectedMeasure=null;
+                     if (selectedVisual !== 'Raw Data Table' && selectedVisual !== 'Key Metric') {
+                         selectedMeasure = matterFields.find(f => f.name === 'No of Custodians') || null;
+                         const dgf = matterFields.find(f => f.name === 'Matter Status') || matterFields.find(f => f.type === 'Category');
+                         if (dgf) { const dg = {...dgf}; if (dg.type === 'Date') dg.grouping = 'Year'; selectedGroups = [dg]; }
+                         else { selectedGroups = []; }
+                         if (selectedMeasure && selectedGroups.length > 0) showMessage(`Default Measure & Group added.`);
+                     }
+                     builderMode = 'drag-drop'; // Ensure reset to D&D mode
+                     navigateTo('designer-canvas'); // Navigate AFTER setting state
+                 }
+             } catch(e) { console.error("Wizard finish error:", e); }
+         });
+        if(filterModal) filterModal.addEventListener('click', function(e) { if (e.target === filterModal) closeModal(); });
+        if(sortModal) sortModal.addEventListener('click', function(e) { if (e.target === sortModal) closeModal(); });
+        document.addEventListener('click', function(e) { if (saveDropdownMenu && saveDropdownContainer && !saveDropdownContainer.contains(e.target) && !saveDropdownMenu.classList.contains('hidden')) saveDropdownMenu.classList.add('hidden'); });
+
+         // Event Listener for Report List Clicks
+         if(reportsListContainer) {
+             reportsListContainer.addEventListener('click', function(e) {
+                 try {
+                     const reportRow = e.target.closest('.report-row'); if (!reportRow) return;
+                     const reportName = reportRow.getAttribute('data-report-name'); if (!reportName) { console.error("Report name missing."); return; }
+                     if (e.target.classList.contains('configure-btn')) { console.log(`Configure: ${reportName}`); selectedObject = 'Matter Details'; selectedVisual = 'Raw Data Table'; selectedFields = matterFields.slice(0, 3); selectedMeasure = null; selectedGroups = []; filterConditions = []; currentSortConditions = []; builderMode = 'drag-drop'; navigateTo('designer-canvas'); showMessage(`Loading config: ${reportName}`); }
+                     else if (e.target.classList.contains('schedule-btn')) { console.log(`Schedule: ${reportName}`); showMessage(`Action: Schedule report: ${reportName}`); }
+                     else if (e.target.closest('.report-name-link')) { console.log(`View: ${reportName}`); viewingReportName = reportName; navigateTo('report-view'); }
+                } catch (error) { console.error("Report list click error:", error); }
+             });
+         } else { console.error("Reports list container (#list-view-matters) not found."); }
+
+
+        // Ensure initial state respects display:none in updateUI or initial load
+         document.addEventListener('DOMContentLoaded', function() {
+            console.log("DOM Loaded. Initializing UI.");
+            try {
+                if(!getElem('detail-pane')) throw new Error("Critical element 'detail-pane' not found.");
+                updateUI(); // Calls updateCanvasView which now uses display style
+                resetSelections();
+                renderReportPreview(); // Render default view
+                console.log("UI Initialized successfully.");
+            } catch (error) {
+                console.error("Initialization Error:", error);
+                const detailPane = getElem('detail-pane');
+                if(detailPane) detailPane.textContent = `Application failed to initialize: ${error.message}. Please check console.`;
+            }
+        });
+
+    </script>
+</body>
+</html>
+
